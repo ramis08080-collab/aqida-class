@@ -17,8 +17,8 @@ consts = ('const INLINE_INDEX = ' + json.dumps(idx, ensure_ascii=False) + ';\n'
           'const INLINE_PARTS = ' + json.dumps(parts, ensure_ascii=False) + ';\n')
 js = js.replace('async function loadLevel', consts + 'async function loadLevel', 1)
 js = js.replace(
-    "const r = await fetch(L.file + '?v=' + VER); if (!r.ok) throw new Error('Не удалось загрузить уровень'); D.content[n] = await r.json();",
-    "const r = INLINE_PARTS[L.file]; if (!r) throw new Error('Не удалось загрузить уровень'); D.content[n] = JSON.parse(JSON.stringify(r));", 1)
+    "const r = await fetch(L.file + '?v=' + VER); if (!r.ok) throw new Error('Не удалось загрузить часть'); D.content[n] = await r.json();",
+    "const r = INLINE_PARTS[L.file]; if (!r) throw new Error('Не удалось загрузить часть'); D.content[n] = JSON.parse(JSON.stringify(r));", 1)
 js = js.replace("await (await fetch('content/index.json?v=' + VER)).json()", 'INLINE_INDEX', 1)
 js = re.sub(r"const DEMO = [^;]+;", 'const DEMO = true;', js, count=1)
 assert "fetch('content/" not in js and 'fetch(L.file' not in js, 'fetch остался'

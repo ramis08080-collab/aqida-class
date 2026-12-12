@@ -277,7 +277,7 @@ const isT = () => D.me?.role === 'teacher';
 async function loadLevel(n) {
   if (D.content[n]) return D.content[n];
   const L = LEVELS.find(l => l.n === n); if (!L?.file) return null;
-  const r = await fetch(L.file + '?v=' + VER); if (!r.ok) throw new Error('Не удалось загрузить уровень'); D.content[n] = await r.json(); QIDX = null; return D.content[n];
+  const r = await fetch(L.file + '?v=' + VER); if (!r.ok) throw new Error('Не удалось загрузить часть'); D.content[n] = await r.json(); QIDX = null; return D.content[n];
 }
 async function boot() {
   try {
@@ -395,10 +395,10 @@ const V = {
     const C = CR(U.course), levels = LEVELS.filter(L => L.c === C.id);
     if (!U.level) return `<button class="chip" data-course="">← Науки</button><div class="chead ${C.id}"><span class="ar">${C.ar}</span><h2>${C.title} <span>(${C.sub})</span></h2></div>` + levels.map(L => {
       const tot = lastN(L.n), done = isT() ? 0 : lvDone(L.n), op = opened(L.n, 1);
-      return `<button class="li lvc" data-level="${L.n}"><span class="book b${L.num}" aria-hidden="true"></span><span class="grow"><span class="t">Уровень ${L.num}. ${esc(L.title)}</span><span class="sub2">${arw(L.book)} · ${plural(tot, 'урок', 'урока', 'уроков')}</span>${isT() ? '' : `<span class="prog"><i style="width:${tot ? done / tot * 100 : 0}%"></i></span>`}</span><span>${isT() ? '›' : op ? (done === tot && tot ? '<span class="tag ok">✓</span>' : `<span class="mut small">${done}/${tot}</span> ›`) : '🔒'}</span></button>`
+      return `<button class="li lvc" data-level="${L.n}"><span class="book b${L.num}" aria-hidden="true"></span><span class="grow"><span class="t">${esc(L.title)}</span><span class="sub2">${arw(L.book)} · ${plural(tot, 'урок', 'урока', 'уроков')}</span>${isT() ? '' : `<span class="prog"><i style="width:${tot ? done / tot * 100 : 0}%"></i></span>`}</span><span>${isT() ? '›' : op ? (done === tot && tot ? '<span class="tag ok">✓</span>' : `<span class="mut small">${done}/${tot}</span> ›`) : '🔒'}</span></button>`
     }).join('');
     const L = LV(U.level), ls = D.idx[L.n]?.lessons || []; let unit = '';
-    return `<button class="chip" data-level="">← ${C.title}: уровни</button><div class="les"><h2>Уровень ${L.num}. ${esc(L.title)}</h2><p class="mut small">${arw(L.book)}</p>` + ls.map(l => {
+    return `<button class="chip" data-level="">← ${C.title}: части</button><div class="les"><h2>${esc(L.title)}</h2><p class="mut small">${arw(L.book)}</p>` + ls.map(l => {
       const p = pr(L.n, l.n), op = opened(L.n, l.n), hd = l.unit && l.unit !== unit ? `<h3 class="unit">${arw(l.unit.replace(/\s*\(\d+ уро\S+\)$/, ''))}</h3>` : ''; if (l.unit) unit = l.unit;
       const st = p?.passed ? `<span class="tag ok">✓ ${p.best}%</span>` : p?.attempts ? `<span class="tag late">${p.best}%</span>` : op ? (isSarf(L.n) && !isT() && !l.final ? `<span class="tag">${(p?.practice_best || 0) >= PRACT ? 'шаг 2 · тест' : 'шаг 1 · упражнения'}</span>` : '') : '🔒';
       return hd + `<button class="li" ${op ? `data-open="${L.n}:${l.n}"` : 'disabled style="opacity:.55"'}><span><span class="mut" style="margin-right:8px">${l.n}</span>${arw(l.title)}${l.review ? ' <span class="tag">проверка</span>' : ''}</span><span>${st}</span></button>`
@@ -406,7 +406,7 @@ const V = {
   },
   stats() {
     const tabs = ['day', 'week', 'all'].map(p => `<button class="chip ${U.period === p ? 'on' : ''}" data-period="${p}">${{ day: 'Сегодня', week: 'Неделя', all: 'Всё время' }[p]}</button>`).join('');
-    const rows = c => LEVELS.filter(L => L.c === c.id).map(L => { const tot = lastN(L.n), done = lvDone(L.n); return `<div class="item"><div class="grow"><b>Уровень ${L.num}.</b> ${esc(L.title)}<span class="prog" style="display:block;margin-top:6px"><i style="width:${tot ? done / tot * 100 : 0}%"></i></span></div><b>${done}/${tot}</b></div>` }).join('');
+    const rows = c => LEVELS.filter(L => L.c === c.id).map(L => { const tot = lastN(L.n), done = lvDone(L.n); return `<div class="item"><div class="grow"><b>${esc(L.title)}</b><span class="prog" style="display:block;margin-top:6px"><i style="width:${tot ? done / tot * 100 : 0}%"></i></span></div><b>${done}/${tot}</b></div>` }).join('');
     return `<h2>Прогресс</h2><div class="card"><div class="stat dark"><div><b>${D.me.xp}</b>очков</div><div><b>${Math.floor(D.me.xp / 200) + 1}</b>ранг</div><div><b>${D.me.streak || 0}</b>дней подряд</div><div><b>${D.srs.total}</b>вопросов в повторении</div></div></div>
      ${COURSES.map(c => `<h3 style="margin-top:20px">${c.title} (${c.sub})</h3><div class="list">${rows(c)}</div>`).join('')}
      <h3 style="margin-top:20px">Рейтинг группы</h3><div class="row" style="margin:10px 0">${tabs}</div><div class="card">${boardList(D.board.slice().sort((a, b) => b.xp - a.xp))}</div>`;
@@ -449,7 +449,7 @@ const V = {
 };
 function courseCard(c) {
   const lv = isT() ? null : curLevel(c.id), L = lv && LV(lv), tot = lv ? lastN(lv) : 0, done = lv ? lvDone(lv) : 0;
-  return `<button class="li crs ${c.id}" data-course="${c.id}"><span class="cic ar" aria-hidden="true">${c.ar}</span><span class="grow"><span class="t">${c.title}</span><span class="sub2">(${c.sub})${L ? ` · уровень ${L.num}: ${done} из ${tot}` : ''}</span></span><span>›</span></button>`;
+  return `<button class="li crs ${c.id}" data-course="${c.id}"><span class="cic ar" aria-hidden="true">${c.ar}</span><span class="grow"><span class="t">${c.title}</span><span class="sub2">(${c.sub})${L ? ` · часть ${L.num}: ${done} из ${tot}` : ''}</span></span><span>›</span></button>`;
 }
 const visGroups = () => D.groups.filter(g => U.sec === 'all' || g.gender === U.sec);
 const MON = ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
@@ -480,7 +480,7 @@ function lessonTree() {
     const ls = (D.idx[L.n]?.lessons || []).filter(l => !l.review), units = [];
     for (const l of ls) { const u = l.unit || ''; if (u && units.length && units[units.length - 1].u === u) units[units.length - 1].ls.push(l); else units.push({ u, ls: [l] }) }
     const box = (label, arr) => `<label class="ck"><input type="checkbox" name="les" value="${arr.map(l => L.n + '.' + l.n).join(',')}"> ${label}</label>`;
-    return `<details class="tree"><summary>${c.title} · уровень ${L.num} <span class="mut small">${esc(L.title)}</span></summary><label class="ck"><input type="checkbox" data-all="1"> <b>Весь уровень</b> <span class="mut small">(${plural(ls.length, 'урок', 'урока', 'уроков')})</span></label>
+    return `<details class="tree"><summary>${c.title} · <span class="mut small">${esc(L.title)}</span></summary><label class="ck"><input type="checkbox" data-all="1"> <b>Вся часть</b> <span class="mut small">(${plural(ls.length, 'урок', 'урока', 'уроков')})</span></label>
       ${units.map(x => x.u ? box(`${arw(x.u.replace(/\s*\(\d+ уро\S+\)$/, ''))} <span class="mut small">(уроки ${x.ls[0].n}${x.ls.length > 1 ? '–' + x.ls[x.ls.length - 1].n : ''})</span>`, x.ls) : x.ls.map(l => box(`${l.n}. ${arw(l.title)}`, [l])).join('')).join('')}</details>`;
   }).join('')).join('');
 }
@@ -492,7 +492,7 @@ function tasksTeacher(kind) {
    <h2>${ex ? 'Новый экзамен' : 'Новое домашнее задание'}</h2>
    <form class="form card" id="f-task" data-kind="${kind}">
     <div><label for="tt">Название</label><input type="text" id="tt" required maxlength="120" value="${ex ? 'Экзамен, ' + new Date().toLocaleString('ru-RU', { month: 'long', year: 'numeric' }) : ''}" placeholder="${ex ? '' : 'Например: Признаки имени'}"></div>
-    <div><label>${ex ? 'Какие уроки входят в экзамен' : 'По каким урокам задание'}</label><p class="mut small" style="margin:0 0 6px">Раскройте уровень и отметьте бабы или уроки. Можно выбрать из нескольких уровней.</p>${lessonTree()}</div>
+    <div><label>${ex ? 'Какие уроки входят в экзамен' : 'По каким урокам задание'}</label><p class="mut small" style="margin:0 0 6px">Раскройте часть и отметьте уроки. Можно выбрать из нескольких частей.</p>${lessonTree()}</div>
     <div class="row" style="gap:16px"><div><label for="tn">Вопросов</label><input type="text" inputmode="numeric" id="tn" value="${ex ? 30 : 15}" required style="width:90px"></div>${ex ? '<div><label for="tm">Минут</label><input type="text" inputmode="numeric" id="tm" value="40" required style="width:90px"></div>' : ''}</div>
     <div class="row" style="gap:16px"><div><label for="ts">Открывается</label><input type="datetime-local" id="ts" value="${dtLocal(now)}" required style="width:auto"></div><div><label for="td">${ex ? 'Закрывается' : 'Срок сдачи'}</label><input type="datetime-local" id="td" value="${dtLocal(now + (ex ? 2 : 7) * 864e5)}" required style="width:auto"></div></div>
     ${ex ? `<div><label for="tp">Проходной балл, % от всего экзамена</label><input type="text" inputmode="numeric" id="tp" value="85" style="width:90px"><p class="mut small" style="margin:6px 0 0">0 — без проходного балла.</p></div>
@@ -550,7 +550,7 @@ function lessonView() {
      <p class="mut small" style="margin:.6em 0 0">Упражнения: 1 очко за верный ответ (до 30 в день на урок). Тест: 2 очка за ответ раз в день, +50 за первое прохождение.</p>`
     : `<div class="row" style="gap:10px">${l.final ? '' : `<button class="btn alt" data-quiz="practice">Упражнения · ${Math.min(20, l.questions.length)} вопросов</button>`}
     <button class="btn" data-quiz="test">${l.final ? 'Экзамен' : 'Тест'} · ${need} вопросов</button></div>
-    <p class="mut small" style="margin:.6em 0 0">${sarf ? `Экзамен — без подсказок, разбор ошибок в конце. Открывает следующий уровень при ${pass}% верных.` : `Тест открывает следующий урок при ${pass}% верных. Упражнения: 1 очко за верный ответ (до 30 в день на урок), тест: 2 очка за ответ раз в день, +50 за первое прохождение.`}</p>`}</div>`;
+    <p class="mut small" style="margin:.6em 0 0">${sarf ? `Экзамен — без подсказок, разбор ошибок в конце. Открывает следующую часть при ${pass}% верных.` : `Тест открывает следующий урок при ${pass}% верных. Упражнения: 1 очко за верный ответ (до 30 в день на урок), тест: 2 очка за ответ раз в день, +50 за первое прохождение.`}</p>`}</div>`;
 }
 
 /* ===== тест и упражнения ===== */
