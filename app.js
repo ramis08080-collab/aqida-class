@@ -6,6 +6,7 @@ const CFG = { url: '', key: '', vapid: '' };   // Заполняется при 
 const DEMO = !CFG.url || new URLSearchParams(location.search).has('demo');   // ?demo — пробный режим: данные только в браузере
 const COURSES = [
   { id: 'aqida', title: 'Шарх ‘Акида', sub: 'вероубеждение ахль ас-Сунна', ar: 'شَرْحُ عَقِيدَةِ أَهْلِ السُّنَّةِ وَالجَمَاعَةِ' },
+  { id: 'muthla', title: 'Шарх аль-Кава‘ид аль-Мусля', sub: 'правила имён и атрибутов Аллаха', ar: 'شَرْحُ القَوَاعِدِ المُثْلَى' },
 ];
 const LEVELS = [
   { n: 1, c: 'aqida', num: 1, title: 'Часть 1. Введения (комментатора и автора)', book: '«Шарх Акыды Ахль ас-Сунна ва-ль-Джама‘а» Ибн Усаймина (стр. 19–46)', file: 'content/part1.json' },
@@ -34,6 +35,9 @@ const LEVELS = [
   { n: 24, c: 'aqida', num: 24, title: 'Часть 24. Вера в предопределение (часть 1): Добро и зло, четыре ступени и взятие причин', book: '«Шарх Акыды Ахль ас-Сунна ва-ль-Джама‘а» Ибн Усаймина (стр. 446–463)', file: 'content/part24.json' },
   { n: 25, c: 'aqida', num: 25, title: 'Часть 25. Вера в предопределение (часть 2): Выбор раба, опровержение оправданий и мудрость кадара', book: '«Шарх Акыды Ахль ас-Сунна ва-ль-Джама‘а» Ибн Усаймина (стр. 463–484)', file: 'content/part25.json' },
   { n: 26, c: 'aqida', num: 26, title: 'Часть 26. Плоды этого вероубеждения (заключение книги)', book: '«Шарх Акыды Ахль ас-Сунна ва-ль-Джама‘а» Ибн Усаймина (стр. 485–524)', file: 'content/part26.json' },
+  { n: 27, c: 'muthla', num: 1, title: 'Часть 1. Введение: таухид, имена Аллаха и цель книги', book: '«Шарх аль-Кава‘ид аль-Мусля» Ибн ‘Усаймина (стр. 19–33)', file: 'content/part27.json' },
+  { n: 28, c: 'muthla', num: 2, title: 'Часть 2. Правило 1: все имена Аллаха прекрасны (хусна)', book: '«Шарх аль-Кава‘ид аль-Мусля» Ибн ‘Усаймина (стр. 34–48)', file: 'content/part28.json' },
+  { n: 29, c: 'muthla', num: 3, title: 'Часть 3. Правила 2 и 3: имена собственные, описания и переходность', book: '«Шарх аль-Кава‘ид аль-Мусля» Ибн ‘Усаймина (стр. 49–63)', file: 'content/part29.json' },
 ];
 const LV = n => LEVELS.find(L => L.n === n);
 const CR = id => COURSES.find(c => c.id === id);
@@ -646,7 +650,8 @@ function lessonView() {
     if (t.type === 'note') return `<div class="blk blk-note"><div class="lbl">Примечание переводчика</div><p>${arw(t.text)}</p></div>`;
     return `<p>${arw(t.text || '')}</p>`;
   };
-  const sharh = (l.sharh || []).length ? `<div class="card" style="margin-top:14px"><h3>Матн и шарх</h3><p class="mut small" style="margin:0 0 10px;line-height:1.7"><span class="lg lg-m">Матн</span> текст «Акыды» · <span class="lg lg-s">Шарх</span> разъяснение Ибн Усаймина · <span class="lg lg-a">Аят</span> · <span class="lg lg-h">Хадис</span> · <span class="lg lg-u">Слова учёных</span></p>${l.sharh.map((x, i) => `<details class="sh"${i === 0 ? ' open' : ''}><summary>${arw(x.title)}</summary>${(x.matn || []).length ? `<div class="mtn${x.matn_kind === 'sharh' ? ' q' : ''}"><div class="lbl">${x.matn_kind === 'sharh' ? 'Текст шарха (оригинал)' : 'Матн · текст «Акыды»'}</div>${x.matn.map(bayt).join('')}${x.matn_ru ? `<p class="mru"><b>Перевод:</b> ${arw(x.matn_ru)}</p>` : ''}</div>` : ''}<div class="shr"><div class="lbl">Шарх · разъяснение Мухаммада ибн Салиха аль-Усаймина</div>${x.body.map(shItem).join('')}${x.src ? `<p class="mut small">${arw(x.src)}</p>` : ''}</div></details>`).join('')}</div>` : '';
+  const matnLbl = LV(lv)?.c === 'muthla' ? 'текст «аль-Кава‘ид аль-Мусля»' : 'текст «Акыды»';
+  const sharh = (l.sharh || []).length ? `<div class="card" style="margin-top:14px"><h3>Матн и шарх</h3><p class="mut small" style="margin:0 0 10px;line-height:1.7"><span class="lg lg-m">Матн</span> ${matnLbl} · <span class="lg lg-s">Шарх</span> разъяснение Ибн Усаймина · <span class="lg lg-a">Аят</span> · <span class="lg lg-h">Хадис</span> · <span class="lg lg-u">Слова учёных</span></p>${l.sharh.map((x, i) => `<details class="sh"${i === 0 ? ' open' : ''}><summary>${arw(x.title)}</summary>${(x.matn || []).length ? `<div class="mtn${x.matn_kind === 'sharh' ? ' q' : ''}"><div class="lbl">${x.matn_kind === 'sharh' ? 'Текст шарха (оригинал)' : 'Матн · ' + matnLbl}</div>${x.matn.map(bayt).join('')}${x.matn_ru ? `<p class="mru"><b>Перевод:</b> ${arw(x.matn_ru)}</p>` : ''}</div>` : ''}<div class="shr"><div class="lbl">Шарх · разъяснение Мухаммада ибн Салиха аль-Усаймина</div>${x.body.map(shItem).join('')}${x.src ? `<p class="mut small">${arw(x.src)}</p>` : ''}</div></details>`).join('')}</div>` : '';
   const theoryCard = (l.theory || []).length ? `<div class="card" style="margin-top:14px">${l.theory.map(t => `<p>${arw(t)}</p>`).join('')}</div>` : '';
   const terms = (l.terms || []).length ? `<div class="card" style="margin-top:14px"><h3>Термины</h3>${l.terms.map(t => `<div class="term"><span class="ar">${esc(t.ar)}</span><span>${arw(t.ru)}</span></div>`).join('')}</div>` : '';
   const exs = (l.examples || []).length ? `<div class="card" style="margin-top:14px"><h3>Примеры</h3>${l.examples.map(x => `<div class="ayah"><div class="mut small" style="font-weight:700">${arw(x.label)}</div><div class="ar" style="font-size:22px">${esc(x.ar)}</div></div>`).join('')}</div>` : '';
