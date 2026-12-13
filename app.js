@@ -445,7 +445,7 @@ function render() {
   window.scrollTo(0, 0);
 }
 function authView() {
-  const reg = U.auth === 'reg', cover = `<div class="cover"><div class="ar big">عَقِيدَةُ أَهْلِ السُّنَّةِ</div><p>Класс ‘Акиды — обучающий курс по трудам шейха Ибн ‘Усаймина</p></div>`;
+  const reg = U.auth === 'reg', cover = `<div class="cover"><div class="ckick">Обучающий курс</div><div class="ctitle">Класс ‘Акиды</div><div class="crule"></div><p>Вероубеждение Ахль ас-Сунна по трудам шейха Ибн ‘Усаймина</p></div>`;
   if (U.auth === 'forgot') return `<div class="auth">${cover}<form class="form card" id="f-forgot"><h3>Восстановление пароля</h3><p class="mut" style="margin:0">Укажите почту, с которой вы регистрировались. Мы пришлём ссылку для нового пароля.</p>
    <div><label for="a-email">Почта</label><input type="email" id="a-email" required autocomplete="email"></div><div class="err">${esc(U.authErr)}</div><button class="btn" type="submit">Прислать ссылку</button></form>
    <p style="text-align:center"><button class="chip" data-auth="login">← Ко входу</button></p></div>`;
