@@ -56,7 +56,7 @@ const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return n + ' ' +
 /* ===== оформление: тема и светлый/тёмный режим (хранится в браузере) ===== */
 const THEMES = [['indigo', 'Индиго', '#2f2a9e', '#ffbf2e'], ['emerald', 'Изумруд', '#0f6e56', '#e8b84a'], ['sand', 'Песок', '#993c1d', '#f2c14e'], ['sea', 'Синева', '#185fa5', '#ffbf2e'], ['garnet', 'Гранат', '#8e2a4b', '#f0b84a'], ['night', 'Ночь и золото', '#1f2433', '#e3b94a']];
 const TMODES = [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']];
-const TH = (() => { let t = 'indigo', m = 'auto'; try { t = localStorage.getItem('theme') || t; m = localStorage.getItem('theme_mode') || m } catch (e) { } if (!THEMES.some(x => x[0] === t)) t = 'indigo'; if (!TMODES.some(x => x[0] === m)) m = 'auto'; return { t, m } })();
+const TH = (() => { let t = 'night', m = 'light'; try { t = localStorage.getItem('theme') || t; m = localStorage.getItem('theme_mode') || m } catch (e) { } if (!THEMES.some(x => x[0] === t)) t = 'night'; if (!TMODES.some(x => x[0] === m)) m = 'light'; return { t, m } })();
 function applyTheme(t, m) {
   TH.t = t; TH.m = m; const e = document.documentElement;
   if (t === 'indigo') delete e.dataset.theme; else e.dataset.theme = t;
@@ -92,8 +92,8 @@ async function pushOff() { const s = await pushSub(); if (s) { await API.pushDro
 async function pushSync() { D.push = false; if (!PUSH_OK || Notification.permission !== 'granted') return; const s = await pushSub(); if (s) { await API.pushSave(s.toJSON()); D.push = true } }
 
 /* ===== данные ===== */
-const D = { user: null, me: null, group: null, prog: [], srs: { due: [], dueN: 0, total: 0 }, plan: null, dailyDone: false, tasks: [], inbox: [], sent: [], content: {}, idx: {}, groups: [], members: [], mprog: [], board: [] };
-const U = { tab: 'home', auth: 'login', authErr: /error_description=/.test(location.hash + location.search) ? 'Не удалось войти через Google. Попробуйте ещё раз.' : '', recover: location.hash.includes('type=recovery'), course: null, level: null, lesson: null, grp: null, edit: null, period: 'week', plevel: 1, sec: 'all' };
+const D = { user: null, me: null, group: null, prog: [], srs: { due: [], dueN: 0, total: 0 }, plan: null, dailyDone: false, tasks: [], materials: [], inbox: [], sent: [], content: {}, idx: {}, groups: [], members: [], mprog: [], board: [] };
+const U = { tab: 'home', auth: 'login', authErr: /error_description=/.test(location.hash + location.search) ? 'Не удалось войти через Google. Попробуйте ещё раз.' : '', recover: location.hash.includes('type=recovery'), course: null, level: null, lesson: null, grp: null, edit: null, period: 'week', plevel: 1, pbook: 'aqida', sec: 'all' };
 
 /* ===== сервер: Supabase или демо ===== */
 const API = DEMO ? demoApi() : sbApi();
@@ -159,6 +159,10 @@ function sbApi() {
     async deleteMessage(id) { ok(await sb.from('messages').delete().eq('id', id)) },
     async inbox(uid) { const r = ok(await sb.from('message_recipients').select('read_at, messages(id,title,body,created_at)').eq('student_id', uid)); return r.map(x => ({ ...x.messages, read: !!x.read_at })).sort((a, b) => a.created_at < b.created_at ? 1 : -1) },
     async markRead() { ok(await sb.rpc('mark_messages_read')) },
+    async setGroupLevel(g, lv) { ok(await sb.from('groups').update({ level: lv }).eq('id', g)) },
+    async materials(g) { try { return ok(await sb.from('materials').select('*').eq('group_id', g).order('created_at', { ascending: false })) } catch (e) { return [] } },
+    async createMaterial(m) { ok(await sb.from('materials').insert(m)) },
+    async deleteMaterial(id) { ok(await sb.from('materials').delete().eq('id', id)) },
   };
 }
 function demoApi() {
@@ -288,6 +292,49 @@ function demoApi() {
     async deleteMessage(id) { S.msgs = S.msgs.filter(m => m.id !== id); S.rcpt = S.rcpt.filter(r => r.message_id !== id); save() },
     async inbox(id) { return S.rcpt.filter(r => r.student_id === id).map(r => ({ ...S.msgs.find(m => m.id === r.message_id), read: !!r.read_at })).filter(m => m.id).reverse() },
     async markRead() { S.rcpt.forEach(r => { if (r.student_id === uid() && !r.read_at) r.read_at = new Date().toISOString() }); save() },
+    async setGroupLevel(g, lv) { const x = S.groups.find(y => y.id === g); if (x) x.level = lv; save() },
+    async materials(g) { S.mats = S.mats || []; return S.mats.filter(m => m.group_id === g).slice().reverse() },
+    async createMaterial(m) { S.mats = S.mats || []; S.mats.push({ ...m, id: rid(), created_at: new Date().toISOString() }); save() },
+    async deleteMaterial(id) { S.mats = (S.mats || []).filter(m => m.id !== id); save() },
+    async seedDemo(role) {
+      S.mats = S.mats || [];
+      let t = S.users.find(u => u.email === 'teacher@demo.local');
+      if (!t) {
+        const d = today(), y = addDays(d, -1), old = addDays(d, -4);
+        t = { id: rid(), email: 'teacher@demo.local', pass: 'demo123', full_name: 'Рамис', role: 'teacher', xp: 0, streak: 0, last_active: d };
+        S.users.push(t);
+        const g1 = { id: rid(), name: '‘Акида: Мужской класс', gender: 'm', teacher_id: t.id, invite_code: 'AQD101', level: 1, created_at: new Date().toISOString() };
+        const g2 = { id: rid(), name: '‘Акида: Женский класс', gender: 'f', teacher_id: t.id, invite_code: 'AQD202', level: 1, created_at: new Date().toISOString() };
+        S.groups.push(g1, g2);
+        const sample = [
+          ['Ученик (демо)', 'student@demo.local', 1890, 12, d, g1.id],
+          ['Ахмад Хасанов', 's1@demo.local', 2350, 15, d, g1.id],
+          ['Искандер Рахимов', 's2@demo.local', 1740, 9, y, g1.id],
+          ['Рустем Фазылов', 's3@demo.local', 1420, 4, old, g1.id],
+          ['Амина Сафина', 's4@demo.local', 1960, 14, d, g2.id],
+        ];
+        const ids = [];
+        for (const [nm, em, xp, st, la, gid] of sample) {
+          const u = { id: rid(), email: em, pass: 'demo123', full_name: nm, role: 'student', xp, streak: st, last_active: la };
+          S.users.push(u); S.members.push({ group_id: gid, student_id: u.id, joined_at: new Date().toISOString() });
+          ids.push(u.id);
+        }
+        const t1 = { id: rid(), kind: 'hw', group_id: g1.id, teacher_id: t.id, title: 'Повторение: Аят аль-Курси', level: 3, lesson_from: 1, lesson_to: 3, lessons: ['3.1', '3.2', '3.3'], n: 10, minutes: null, open_from: new Date(Date.now() - 864e5 * 2).toISOString(), due: new Date(Date.now() + 864e5 * 5).toISOString(), pass_pct: 0, show_results: true, students: null, created_at: new Date().toISOString() };
+        const t2 = { id: rid(), kind: 'hw', group_id: g1.id, teacher_id: t.id, title: 'Имена Аллаха (сура аль-Хашр)', level: 5, lesson_from: 1, lesson_to: 2, lessons: ['5.1', '5.2'], n: 10, minutes: null, open_from: new Date(Date.now() - 864e5).toISOString(), due: new Date(Date.now() + 864e5 * 6).toISOString(), pass_pct: 0, show_results: true, students: null, created_at: new Date().toISOString() };
+        S.tasks.push(t1, t2);
+        S.att.push(
+          { task_id: t1.id, student_id: ids[0], started_at: new Date().toISOString(), finished_at: new Date().toISOString(), n: 10, ok: 9, late: false },
+          { task_id: t1.id, student_id: ids[1], started_at: new Date().toISOString(), finished_at: new Date().toISOString(), n: 10, ok: 10, late: false },
+          { task_id: t1.id, student_id: ids[2], started_at: new Date().toISOString(), finished_at: new Date().toISOString(), n: 10, ok: 7, late: false },
+          { task_id: t2.id, student_id: ids[1], started_at: new Date().toISOString(), finished_at: new Date().toISOString(), n: 10, ok: 9, late: false }
+        );
+        S.mats.push(
+          { id: rid(), group_id: g1.id, teacher_id: t.id, title: 'Памятка: пять великих правил в именах и атрибутах', kind: 'note', level: 17, url: '', body: 'Повторите пять правил из части 17 перед экзаменом. Обратите особое внимание на различие между такйифом и смыслом атрибута.', created_at: new Date().toISOString() }
+        );
+      }
+      const target = role === 'teacher' ? t : S.users.find(u => u.email === 'student@demo.local');
+      S.cur = target.id; save();
+    },
   };
 }
 
@@ -305,8 +352,8 @@ async function boot() {
     if (!D.user) { render(); return }
     D.me = await API.me(D.user.id); pushSync().catch(() => { });
     if (!D.idx[1]) D.idx = await (await fetch('content/index.json?v=' + VER)).json();
-    if (isT()) { D.groups = await API.groups(D.me.id); if (!U.grp && D.groups[0]) U.grp = D.groups[0].id; if (U.grp) { await loadMembers(); D.tasks = await API.tasks(U.grp) } D.sent = await API.sent(); if (!['groups', 'progress', 'exam', 'lessons', 'tasks', 'messages'].includes(U.tab)) U.tab = 'groups' }
-    else { D.group = await API.myGroup(D.me.id); D.prog = await API.progress(D.me.id); await Promise.all([...new Set(D.prog.map(p => p.level))].map(loadLevel)); await refreshSrs(); D.dailyDone = await API.dailyDone(D.me.id); D.tasks = await API.myTasks(D.me.id); D.inbox = await API.inbox(D.me.id); if (D.group) D.board = await API.board(U.period) }
+    if (isT()) { D.groups = await API.groups(D.me.id); if (!U.grp && D.groups[0]) U.grp = D.groups[0].id; if (U.grp) { await loadMembers(); D.tasks = await API.tasks(U.grp); D.materials = await API.materials(U.grp) } D.sent = await API.sent(); if (!['groups', 'tasks', 'materials', 'progress', 'exam', 'messages', 'lessons'].includes(U.tab)) U.tab = 'groups' }
+    else { D.group = await API.myGroup(D.me.id); D.prog = await API.progress(D.me.id); await Promise.all([...new Set(D.prog.map(p => p.level))].map(loadLevel)); await refreshSrs(); D.dailyDone = await API.dailyDone(D.me.id); D.tasks = await API.myTasks(D.me.id); D.inbox = await API.inbox(D.me.id); if (D.group) { D.board = await API.board(U.period); D.materials = await API.materials(D.group.id) } }
     $('me').textContent = D.me.full_name + (isT() ? ' · учитель' : ''); $('logout').hidden = false; bell();
     render();
   } catch (e) { fail(e); $('app').innerHTML = '<div class="loading">Не удалось загрузить данные. Обновите страницу.</div>' }
@@ -355,21 +402,21 @@ function dailyCard() {
 }
 
 /* ===== экраны ===== */
-const NAV = { st: [['home', 'Главная'], ['lessons', 'Уроки'], ['tasks', 'Задания'], ['stats', 'Прогресс']], te: [['groups', 'Группа'], ['tasks', 'Задания'], ['progress', 'Статистика'], ['exam', 'Экзамен'], ['messages', 'Сообщения'], ['lessons', 'Уроки']] };
+const NAV = { st: [['home', 'Главная'], ['lessons', 'Уроки'], ['tasks', 'Задания'], ['stats', 'Прогресс']], te: [['groups', 'Группа'], ['tasks', 'Задания'], ['materials', 'Материал'], ['progress', 'Статистика'], ['exam', 'Экзамен'], ['messages', 'Сообщения'], ['lessons', 'Уроки']] };
 function nav() { $('nav').classList.toggle('many', isT()); $('nav').innerHTML = NAV[isT() ? 'te' : 'st'].map(([k, t]) => `<button data-tab="${k}" class="${U.tab === k ? 'on' : ''}">${t}</button>`).join('') }
 function render() {
   $('demo').hidden = !DEMO;
   if (U.recover) { $('nav').innerHTML = ''; $('app').innerHTML = newPassView(); return }
-  if (!D.user) { $('nav').innerHTML = ''; $('me').textContent = ''; $('logout').hidden = true; $('bell').hidden = true; $('app').innerHTML = authView(); return }
+  if (!D.user) { $('nav').innerHTML = ''; $('me').textContent = ''; $('logout').hidden = true; $('bell').hidden = true; document.body.classList.remove('wide'); $('app').innerHTML = authView(); return }
   if (!D.me) { $('app').innerHTML = '<div class="loading">Загрузка…</div>'; return }
   if ((D.me.full_name || '').trim().length < 2) { $('nav').innerHTML = ''; $('app').innerHTML = nameView(); return }
   if (!isT() && !D.group) { $('nav').innerHTML = ''; $('app').innerHTML = joinView(); return }
-  nav(); document.body.classList.toggle('wide', isT() && U.tab === 'progress');
+  nav(); document.body.classList.toggle('wide', isT() && ['groups', 'materials', 'progress', 'tasks', 'exam'].includes(U.tab));
   $('app').innerHTML = (U.lesson ? lessonView() : (V[U.tab] || V.home)());
   window.scrollTo(0, 0);
 }
 function authView() {
-  const reg = U.auth === 'reg', cover = `<div class="cover"><div class="ar big">شَرْحُ عَقِيدَةِ أَهْلِ السُّنَّةِ وَالجَمَاعَةِ</div><p>Обучающий курс по книге шейха Ибн ‘Усаймина «Шарх ‘Акида ахль ас-Сунна ва-ль-Джама‘а»</p></div>`;
+  const reg = U.auth === 'reg', cover = `<div class="cover"><div class="ar big">عَقِيدَةُ أَهْلِ السُّنَّةِ</div><p>Класс ‘Акиды — обучающий курс по трудам шейха Ибн ‘Усаймина</p></div>`;
   if (U.auth === 'forgot') return `<div class="auth">${cover}<form class="form card" id="f-forgot"><h3>Восстановление пароля</h3><p class="mut" style="margin:0">Укажите почту, с которой вы регистрировались. Мы пришлём ссылку для нового пароля.</p>
    <div><label for="a-email">Почта</label><input type="email" id="a-email" required autocomplete="email"></div><div class="err">${esc(U.authErr)}</div><button class="btn" type="submit">Прислать ссылку</button></form>
    <p style="text-align:center"><button class="chip" data-auth="login">← Ко входу</button></p></div>`;
@@ -380,10 +427,10 @@ function authView() {
    <div><label for="a-email">Почта</label><input type="email" id="a-email" required autocomplete="email"></div>
    <div><label for="a-pass">Пароль${reg ? ' (не меньше 6 символов)' : ''}</label><input type="password" id="a-pass" minlength="6" required autocomplete="${reg ? 'new-password' : 'current-password'}"></div>
    <div class="err">${esc(U.authErr)}</div><button class="btn" type="submit">${reg ? 'Зарегистрироваться' : 'Войти'}</button></form>
-   ${DEMO ? '<button type="button" class="btn alt" data-demogo="1" style="width:100%;margin-top:10px">Быстрый демо-вход (ученик)</button>' : ''}
+   ${DEMO ? '<div class="row" style="margin-top:10px;gap:8px"><button type="button" class="btn alt" data-demogo="teacher" style="flex:1">Демо-вход: учитель</button><button type="button" class="btn alt" data-demogo="student" style="flex:1">Демо-вход: ученик</button></div>' : ''}
    ${!U.google ? '' : `<p class="mut small" style="text-align:center;margin:12px 0 8px">или</p><button type="button" class="btn alt" data-google="1" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.500-4.8 7.200l7.500 5.800c4.400-4.100 7.100-10.100 7.100-17.500z"/><path fill="#FBBC05" d="M10.4 28.700c-.5-1.500-.8-3.100-.8-4.700s.3-3.200.8-4.700l-7.800-6.100C.9 16.500 0 20.100 0 24s.9 7.500 2.600 10.800l7.800-6.100z"/><path fill="#34A853" d="M24 48c6.200 0 11.500-2.100 15.300-5.600l-7.500-5.800c-2.100 1.400-4.700 2.200-7.800 2.200-6.400 0-11.800-4.100-13.600-9.800l-7.800 6.100C6.500 42.600 14.600 48 24 48z"/></svg>${reg ? 'Зарегистрироваться через Google' : 'Войти через Google'}</button>`}
    ${reg ? '' : '<p style="text-align:center"><button class="chip" data-auth="forgot">Забыли пароль?</button></p>'}
-   ${DEMO ? '<p class="mut small" style="text-align:center">Пробный режим: первый зарегистрированный становится учителем.</p>' : ''}</div>`;
+   ${DEMO ? '<p class="mut small" style="text-align:center">Пробный режим: данные хранятся только в этом браузере.</p>' : ''}</div>`;
 }
 const newPassView = () => `<div class="auth"><form class="form card" id="f-newpass"><h3>Новый пароль</h3><div><label for="np">Пароль (не меньше 6 символов)</label><input type="password" id="np" minlength="6" required autocomplete="new-password"></div><div class="err">${esc(U.authErr)}</div><button class="btn">Сохранить пароль</button></form></div>`;
 const nameView = () => `<div class="auth"><form class="form card" id="f-name"><h3>Как вас зовут?</h3><div><label for="nm">Имя и фамилия</label><input type="text" id="nm" required></div><button class="btn">Сохранить</button></form></div>`;
@@ -394,10 +441,11 @@ const V = {
     const me = D.me, xpIn = me.xp % 200, rank = Math.floor(me.xp / 200) + 1, dn = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], d = today(), ti = (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7;
     const act = me.last_active === d ? 1 : 0, run = me.streak && (me.last_active === d || me.last_active === addDays(d, -1)) ? me.streak : 0;
     const week = dn.map((_, i) => { const back = ti - i; if (back < 0) return 0; const end = act ? 0 : 1; return back >= end && back < end + run ? 1 : 0 });
-    const board = D.board.slice().sort((a, b) => b.xp - a.xp), lc = lastCourse() || 'nahw', nx = nextLesson(lc), p = D.tasks.find(taskOpen), td = termOfDay();
+    const board = D.board.slice().sort((a, b) => b.xp - a.xp), lc = lastCourse() || COURSES[0].id, nx = nextLesson(lc), p = D.tasks.find(taskOpen), td = termOfDay();
     const tabs = ['week', 'day', 'all'].map(x => `<button class="chip ${U.period === x ? 'on' : ''}" data-period="${x}">${{ day: 'Сегодня', week: 'Неделя', all: 'Всё время' }[x]}</button>`).join('');
+    const mats = (D.materials || []).length ? `<h2>Материалы от учителя</h2><div class="list">${D.materials.map(matItem).join('')}</div>` : '';
     return `${dailyCard()}
-     <section class="cover" style="margin-top:14px"><div><div class="ar big">أَهْلًا وَسَهْلًا</div><p>${esc(me.full_name)}, рады вас видеть! Несколько минут в день — и правила запомнятся.</p>
+     <section class="cover" style="margin-top:14px"><div><div class="ar big">أَهْلًا وَسَهْلًا</div><p>${esc(me.full_name)}, рады вас видеть! Несколько минут в день — и основы вероубеждения закрепятся в сердце.</p>
       <div class="stat"><div><b>${run}</b>дней подряд</div><div><b>${me.xp}</b>очков</div><div><b>${rank}</b>ранг</div></div>
       <div class="lvl"><i style="width:${xpIn / 2}%"></i></div><p class="small">${200 - xpIn} очков до ранга ${rank + 1}</p></div>
       <div><div class="small" style="opacity:.85">Эта неделя</div><div class="week">${week.map((x, i) => `<div class="day ${x ? 'd' : ''} ${i === ti ? 't' : ''}">${dn[i]}</div>`).join('')}</div>
@@ -408,12 +456,13 @@ const V = {
       <div class="card">${p ? `<span class="tag late">${p.kind === 'exam' ? 'Экзамен' : 'Задание'} до ${fmtDT(p.due)}</span><h3 style="margin-top:8px">${esc(p.title)}</h3><p class="mut small" style="margin:0 0 12px">${plural(p.n, 'вопрос', 'вопроса', 'вопросов')}${p.kind === 'exam' ? ` · ${p.minutes} мин` : ''}</p><button class="btn" data-task="${p.id}">${p.kind === 'exam' ? 'Начать экзамен' : 'Выполнить'}</button>` : `<span class="tag ok">Все задания сданы</span><h3 style="margin-top:8px">Отлично!</h3><p class="mut small">Новые задания появятся здесь.</p>`}</div>
       ${td ? `<div class="card" style="text-align:center"><span class="tag">Термин дня</span><div class="ar" style="font-size:42px;margin:6px 0">${esc(td.ar)}</div><div class="mut">${arw(td.ru)}</div></div>` : ''}
      </div>
+     ${mats}
      <h2>Рейтинг группы «${esc(D.group.name)}»</h2><div class="row" style="margin:10px 0">${tabs}</div>${boardList(board.slice(0, 10))}${board.findIndex(x => x.id === me.id) >= 10 ? `<p class="mut small">Ваше место: ${board.findIndex(x => x.id === me.id) + 1}</p>` : ''}`;
   },
   lessons() {
     if (!U.course) return `<h2>Уроки</h2>${COURSES.map(courseCard).join('')}`;
     const C = CR(U.course), levels = LEVELS.filter(L => L.c === C.id);
-    if (!U.level) return `<button class="chip" data-course="">← Науки</button><div class="chead ${C.id}"><span class="ar">${C.ar}</span><h2>${C.title} <span>(${C.sub})</span></h2></div>` + levels.map(L => {
+    if (!U.level) return `<button class="chip" data-course="">← Книги курса</button><div class="chead ${C.id}"><span class="ar">${C.ar}</span><h2>${C.title} <span>(${C.sub})</span></h2></div>` + levels.map(L => {
       const tot = lastN(L.n), done = isT() ? 0 : lvDone(L.n), op = opened(L.n, 1);
       return `<button class="li lvc" data-level="${L.n}"><span class="book b${L.num}" aria-hidden="true"></span><span class="grow"><span class="t">${esc(L.title)}</span><span class="sub2">${arw(L.book)} · ${plural(tot, 'урок', 'урока', 'уроков')}</span>${isT() ? '' : `<span class="prog"><i style="width:${tot ? done / tot * 100 : 0}%"></i></span>`}</span><span>${isT() ? '›' : op ? (done === tot && tot ? '<span class="tag ok">✓</span>' : `<span class="mut small">${done}/${tot}</span> ›`) : '🔒'}</span></button>`
     }).join('');
@@ -438,35 +487,79 @@ const V = {
   },
   groups() {
     const vis = visGroups(), g = D.groups.find(x => x.id === U.grp && vis.includes(x));
-    const chips = `<div class="row" style="margin-bottom:6px">${[['all', 'Все'], ['m', 'Мужской класс'], ['f', 'Женский класс']].map(([k, t]) => `<button class="chip ${U.sec === k ? 'on' : ''}" data-sec="${k}">${t}</button>`).join('')}</div>`;
-    const form = `<form class="row" id="f-grp" style="gap:8px"><input type="text" id="gn" required placeholder="Название" style="max-width:320px" aria-label="Название группы"><select id="gg" aria-label="Класс" style="width:auto"><option value="">Без класса</option><option value="m" ${U.sec === 'm' ? 'selected' : ''}>Мужской класс</option><option value="f" ${U.sec === 'f' ? 'selected' : ''}>Женский класс</option></select><button class="btn alt">Создать</button></form>`;
+    const chips = `<div class="row" style="margin-bottom:10px">${[['all', 'Все'], ['m', 'Мужской класс'], ['f', 'Женский класс']].map(([k, t]) => `<button class="chip ${U.sec === k ? 'on' : ''}" data-sec="${k}">${t}</button>`).join('')}</div>`;
+    const form = `<form class="row" id="f-grp" style="gap:8px;margin-top:8px"><input type="text" id="gn" required placeholder="Название группы" style="max-width:320px" aria-label="Название группы"><select id="gg" aria-label="Класс" style="width:auto"><option value="">Без класса</option><option value="m" ${U.sec === 'm' ? 'selected' : ''}>Мужской класс</option><option value="f" ${U.sec === 'f' ? 'selected' : ''}>Женский класс</option></select><button class="btn alt">Создать</button></form>`;
     if (!D.groups.length) return `<h1>Создайте первую группу</h1><p class="mut">Ученики вступят в неё по коду приглашения.</p><div class="card" style="margin-top:14px">${form}</div>`;
     if (!g) return `${chips}<h1>${U.sec === 'm' ? 'Мужской класс' : 'Женский класс'}</h1><p class="mut">В этом классе пока нет групп. Создайте первую.</p><div class="card" style="margin-top:14px">${form}</div>`;
     const rows = D.members.slice().sort((a, b) => b.xp - a.xp), last = D.tasks.slice(0, 3), d = today(), old = addDays(d, -2), others = D.groups.filter(x => x.id !== g.id);
-    const res = (t, id) => { const a = t.attempts.find(x => x.student_id === id); return a?.finished_at ? Math.round(a.ok / a.n * 100) + '%' : a ? '<span class="tag late">прервал(а)</span>' : '<span class="tag late">нет</span>' };
+    const curLv = LV(g.level || 1) || LEVELS[0];
+    const res = (t, id) => {
+      const a = t.attempts.find(x => x.student_id === id);
+      if (a?.finished_at) { const pct = Math.round(a.ok / a.n * 100); return pct >= 85 ? `<span class="tag ok">${pct}%</span>` : pct + '%' }
+      return a ? '<span class="tag late">прервал(а)</span>' : '<span class="tag late">нет</span>';
+    };
     const tr = r => `<tr><td>${esc(r.full_name)}${U.edit?.id === r.id ? `<form class="row" id="f-rename" style="margin-top:8px;gap:8px"><input type="text" id="rn" value="${esc(r.full_name)}" required style="flex:1;min-width:140px"><button class="btn sm">Сохранить</button></form>` : ''}</td><td class="n">${r.xp}</td><td class="n hide-s">${r.streak || 0}</td><td class="n hide-s">${r.last_active ? fmtS(r.last_active) : '—'}</td>${last.map(t => `<td class="n">${res(t, r.id)}</td>`).join('')}
       <td style="white-space:nowrap"><button class="btn sm alt" data-edit="name:${r.id}" title="Исправить имя" aria-label="Исправить имя ученика">✎ Имя</button> ${others.length ? `<select data-mv="${r.id}" aria-label="Перевести ученика" style="width:auto;max-width:130px"><option value="">Перевести…</option>${others.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select> ` : ''}<button class="btn sm del" data-rm="${r.id}">Убрать</button></td></tr>`;
-    return `${chips}<div class="row" style="justify-content:space-between"><div><h1>${esc(g.name)}</h1><p class="mut" style="margin:0">${plural(rows.length, 'ученик', 'ученика', 'учеников')}${g.gender ? ` · <b>${g.gender === 'm' ? 'Мужской класс' : 'Женский класс'}</b>` : ''}</p></div>
-     ${vis.length > 1 ? `<select id="g-sel" aria-label="Группа" style="width:auto">${vis.map(x => `<option value="${x.id}" ${x.id === g.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}</div>
+    return `${chips}<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h1>${esc(g.name)}</h1><p class="mut" style="margin:0">${plural(rows.length, 'ученик', 'ученика', 'учеников')} · <b>Текущая часть ${curLv.num}</b> (${CR(curLv.c).title})</p></div>
+     ${vis.length ? `<select id="g-sel" aria-label="Группа" style="width:auto;min-width:220px">${vis.map(x => `<option value="${x.id}" ${x.id === g.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}</div>
      <div class="grid" style="margin:16px 0"><div class="card"><div class="mut small">Код приглашения — продиктуйте или отправьте ученикам</div><div class="code">${esc(g.invite_code)}</div><button class="btn sm alt" data-copy="${esc(g.invite_code)}">Скопировать приглашение</button></div>
      <div class="card"><div class="mut small">Занимались сегодня</div><div style="font-size:34px;font-weight:800">${rows.filter(r => r.last_active === d).length} из ${rows.length}</div><div class="small mut">${rows.filter(r => !r.last_active || r.last_active < old).length} не заходили 3+ дня</div></div></div>
      ${rows.length ? `<div class="scroll"><table><thead><tr><th>Ученик</th><th class="n">Очки</th><th class="n hide-s">Серия</th><th class="n hide-s">Был(а)</th>${last.map(t => `<th class="n" title="${esc(t.title)}">${esc(t.title.slice(0, 14))}${t.title.length > 14 ? '…' : ''}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table></div>` : '<p class="mut">Пока никто не вступил. Отправьте ученикам ссылку на приложение и код.</p>'}
-     <h2>Новая группа</h2>${form}`;
+     <details class="tree" style="margin-top:24px"><summary>Создать новую группу</summary>${form}</details>`;
   },
   tasks() { return isT() ? tasksTeacher('hw') : tasksStudent() },
+  materials() { return materialsView() },
   exam() { return tasksTeacher('exam') },
   messages() { return messagesView() },
   progress() {
-    const lv = U.plevel, c = D.idx[lv]; if (!U.grp) return '<p class="mut">Сначала создайте группу.</p>';
+    if (!U.grp) return '<p class="mut">Сначала создайте группу.</p>';
+    const bookLevels = LEVELS.filter(L => L.c === U.pbook);
+    if (!bookLevels.some(L => L.n === U.plevel)) U.plevel = bookLevels[0]?.n || 1;
+    const lv = U.plevel, c = D.idx[lv];
     const ls = c.lessons;
     const cell = (sid, n) => { const p = D.mprog.find(x => x.student_id === sid && x.level === lv && x.lesson === n); if (!p) return '<td class="n mut">·</td>';
       const col = p.passed ? 'var(--ok)' : p.attempts ? 'var(--cor)' : 'var(--mut)'; return `<td class="n" title="попыток: ${p.attempts}, решено в упражнениях: ${p.practiced}" style="color:${col};font-weight:700">${p.attempts ? p.best + (p.passed ? '✓' : '') : '✎'}</td>` };
-    return `<h1>Статистика</h1><p class="mut" style="margin:0 0 8px">${lvName(lv)}</p>${groupSel()}<div class="row" style="margin:8px 0">${LEVELS.map(L => `<button class="chip ${lv === L.n ? 'on' : ''}" data-plevel="${L.n}">${CR(L.c).title} ${L.num}</button>`).join('')}</div><p class="mut small">✓ — тест урока пройден (≥ ${c.pass_pct}%), число — лучший результат теста, ✎ — решал только упражнения. Наведите на ячейку, чтобы увидеть попытки.</p>
-     <div class="card scroll"><table><thead><tr><th>Ученик</th><th>Очки</th><th>Серия</th>${ls.map(l => `<th title="${esc(l.title)}">${l.n}</th>`).join('')}</tr></thead><tbody>
-     ${D.members.map(m => `<tr><td><b>${esc(m.full_name)}</b><div class="mut small">был(а) ${m.last_active || '—'}</div></td><td class="n">${m.xp}</td><td class="n">${m.streak || 0}</td>${ls.map(l => cell(m.id, l.n)).join('')}</tr>`).join('') || `<tr><td colspan="${ls.length + 3}" class="mut">В группе пока нет учеников.</td></tr>`}</tbody></table></div>
+    const bookTabs = COURSES.length > 1 ? `<div class="row" style="margin:8px 0">${COURSES.map(cr => `<button class="chip ${U.pbook === cr.id ? 'on' : ''}" data-pbook="${cr.id}">${esc(cr.title)}</button>`).join('')}</div>` : '';
+    const idxPos = bookLevels.findIndex(L => L.n === lv);
+    const prevBtn = idxPos > 0 ? `<button class="btn sm alt" data-plevel="${bookLevels[idxPos - 1].n}">← Пред.</button>` : '';
+    const nextBtn = idxPos < bookLevels.length - 1 ? `<button class="btn sm alt" data-plevel="${bookLevels[idxPos + 1].n}">След. →</button>` : '';
+    return `<h1>Статистика</h1>${groupSel()}${bookTabs}
+     <div class="row" style="margin:10px 0;gap:8px">${prevBtn}<select id="plv-sel" aria-label="Выберите часть" style="width:auto;max-width:520px">${bookLevels.map(L => `<option value="${L.n}" ${L.n === lv ? 'selected' : ''}>${esc(L.title)}</option>`).join('')}</select>${nextBtn}</div>
+     <p class="mut small">✓ — тест урока пройден (≥ ${c.pass_pct}%), число — лучший результат теста, ✎ — решал только упражнения. Наведите на ячейку, чтобы увидеть попытки.</p>
+     <div class="card scroll"><table><thead><tr><th>Ученик</th><th class="n">Очки</th><th class="n">Серия</th>${ls.map(l => `<th class="n" title="${esc(l.title)}">${l.n}</th>`).join('')}</tr></thead><tbody>
+     ${D.members.map(m => `<tr><td><b>${esc(m.full_name)}</b><div class="mut small">был(а) ${m.last_active ? fmtS(m.last_active) : '—'}</div></td><td class="n">${m.xp}</td><td class="n">${m.streak || 0}</td>${ls.map(l => cell(m.id, l.n)).join('')}</tr>`).join('') || `<tr><td colspan="${ls.length + 3}" class="mut">В группе пока нет учеников.</td></tr>`}</tbody></table></div>
      <h2>Рейтинг группы</h2><div class="row" style="margin:10px 0">${['day', 'week', 'all'].map(p => `<button class="chip ${U.period === p ? 'on' : ''}" data-period="${p}">${{ day: 'Сегодня', week: 'Неделя', all: 'Всё время' }[p]}</button>`).join('')}</div><div class="card">${boardList(D.board.slice().sort((a, b) => b.xp - a.xp))}</div>`;
   },
 };
+const MAT_KINDS = { note: 'Памятка / конспект', link: 'Ссылка', audio: 'Аудиоурок', file: 'Файл / PDF' };
+function matItem(m, canDel) {
+  const lv = m.level ? LV(m.level) : null;
+  const href = m.url && /^https?:\/\//i.test(m.url) ? m.url : '';
+  return `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><div class="grow"><b>${esc(m.title)}</b> <span class="tag">${MAT_KINDS[m.kind] || 'Материал'}</span>${lv ? ` <span class="mut small">· ${esc(CR(lv.c).title)}, часть ${lv.num}</span>` : ''}${m.created_at ? `<div class="mut small">${fmtD(m.created_at.slice(0, 10))}</div>` : ''}${m.body ? `<div class="small" style="white-space:pre-wrap;margin-top:6px">${arw(m.body)}</div>` : ''}${href ? `<div style="margin-top:8px"><a class="btn sm alt" href="${esc(href)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;text-decoration:none">Открыть материал ↗</a></div>` : ''}</div>${canDel ? `<button class="btn sm del" data-delmat="${m.id}">Удалить</button>` : ''}</div>`;
+}
+function materialsView() {
+  if (!U.grp) return '<p class="mut">Сначала создайте группу.</p>';
+  const g = D.groups.find(x => x.id === U.grp);
+  return `<h1>Материал</h1>${groupSel()}
+   <div class="card" style="margin:12px 0">
+    <h3>Текущая часть группы «${esc(g?.name || '')}»</h3>
+    <p class="mut small" style="margin:0 0 10px">Отображается в шапке группы и помогает ориентироваться в программе.</p>
+    <select id="glv-sel" aria-label="Текущая часть группы" style="max-width:560px">${COURSES.map(c => `<optgroup label="${esc(c.title)}">${LEVELS.filter(L => L.c === c.id).map(L => `<option value="${L.n}" ${(g?.level || 1) === L.n ? 'selected' : ''}>${esc(L.title)}</option>`).join('')}</optgroup>`).join('')}</select>
+   </div>
+   <h2>Добавить материал для группы</h2>
+   <form class="form card" id="f-mat">
+    <div><label for="mat-t">Название</label><input type="text" id="mat-t" required maxlength="140" placeholder="Например: Конспект по пяти правилам"></div>
+    <div class="row" style="gap:12px">
+     <div style="flex:1;min-width:180px"><label for="mat-k">Тип</label><select id="mat-k">${Object.entries(MAT_KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+     <div style="flex:1;min-width:220px"><label for="mat-l">К какой части относится</label><select id="mat-l"><option value="">Ко всему курсу</option>${COURSES.map(c => `<optgroup label="${esc(c.title)}">${LEVELS.filter(L => L.c === c.id).map(L => `<option value="${L.n}">Часть ${L.num}: ${esc(L.title.replace(/^Часть \d+\.\s*/, '').slice(0, 48))}</option>`).join('')}</optgroup>`).join('')}</select></div>
+    </div>
+    <div><label for="mat-u">Ссылка (необязательно)</label><input type="text" id="mat-u" placeholder="https://..."></div>
+    <div><label for="mat-b">Текст / памятка для учеников</label><textarea id="mat-b" maxlength="4000" placeholder="Краткие пояснения, вопросы для повторения или ссылки на источники"></textarea></div>
+    <button class="btn">Добавить материал</button>
+   </form>
+   <h2 style="margin-top:24px">Материалы группы (${D.materials.length})</h2>
+   <div class="list">${D.materials.map(m => matItem(m, true)).join('') || '<p class="mut">Материалы для этой группы пока не добавлены.</p>'}</div>`;
+}
 function courseCard(c) {
   const lv = isT() ? null : curLevel(c.id), L = lv && LV(lv), tot = lv ? lastN(lv) : 0, done = lv ? lvDone(lv) : 0;
   return `<button class="li crs ${c.id}" data-course="${c.id}"><span class="cic ar" aria-hidden="true">${c.ar}</span><span class="grow"><span class="t">${c.title}</span><span class="sub2">(${c.sub})${L ? ` · часть ${L.num}: ${done} из ${tot}` : ''}</span></span><span>›</span></button>`;
@@ -496,13 +589,13 @@ function tasksStudent() {
   return `<h1>Задания</h1><p class="mut small">Попытка одна. Экзамен идёт по времени; домашнее задание — 3 очка за верный ответ и +20 за все верные.</p><div class="list">${D.tasks.map(row).join('') || '<p class="mut">Учитель пока ничего не задал.</p>'}</div>`;
 }
 function lessonTree() {
-  return COURSES.map(c => LEVELS.filter(L => L.c === c.id).map(L => {
+  return COURSES.map(c => `<details class="tree"${COURSES.length === 1 ? ' open' : ''}><summary><b>${esc(c.title)}</b> <span class="mut small">(${esc(c.sub)})</span></summary>` + LEVELS.filter(L => L.c === c.id).map(L => {
     const ls = (D.idx[L.n]?.lessons || []).filter(l => !l.review), units = [];
     for (const l of ls) { const u = l.unit || ''; if (u && units.length && units[units.length - 1].u === u) units[units.length - 1].ls.push(l); else units.push({ u, ls: [l] }) }
     const box = (label, arr) => `<label class="ck"><input type="checkbox" name="les" value="${arr.map(l => L.n + '.' + l.n).join(',')}"> ${label}</label>`;
-    return `<details class="tree"><summary>${c.title} · <span class="mut small">${esc(L.title)}</span></summary><label class="ck"><input type="checkbox" data-all="1"> <b>Вся часть</b> <span class="mut small">(${plural(ls.length, 'урок', 'урока', 'уроков')})</span></label>
+    return `<details class="tree"><summary>${esc(L.title)}</summary><label class="ck"><input type="checkbox" data-all="1"> <b>Вся часть</b> <span class="mut small">(${plural(ls.length, 'урок', 'урока', 'уроков')})</span></label>
       ${units.map(x => x.u ? box(`${arw(x.u.replace(/\s*\(\d+ уро\S+\)$/, ''))} <span class="mut small">(уроки ${x.ls[0].n}${x.ls.length > 1 ? '–' + x.ls[x.ls.length - 1].n : ''})</span>`, x.ls) : x.ls.map(l => box(`${l.n}. ${arw(l.title)}`, [l])).join('')).join('')}</details>`;
-  }).join('')).join('');
+  }).join('') + '</details>').join('');
 }
 function tasksTeacher(kind) {
   if (!U.grp) return '<p class="mut">Сначала создайте группу.</p>';
@@ -796,21 +889,10 @@ document.addEventListener('click', async e => {
     else if (d.th || d.thm) { applyTheme(d.th || TH.t, d.thm || TH.m); openTheme() }
     else if (d.thx != null) closeTheme();
     else if (b.id === 'thbtn' || d.gear) openTheme();
-    else if (d.sec) { U.sec = d.sec; const v = visGroups(); if (v.length && !v.some(g => g.id === U.grp)) { U.grp = v[0].id; U.edit = null; await loadMembers(); D.tasks = await API.tasks(U.grp) } render() }
-    else if (d.copy) { const txt = `Шарх ‘Акида ахль ас-Сунна ва-ль-Джама‘а: ${location.origin + location.pathname}\nКод группы: ${d.copy}`; try { await navigator.clipboard.writeText(txt); toast('Приглашение скопировано') } catch (x) { toast('Код группы: ' + d.copy) } }
+    else if (d.sec) { U.sec = d.sec; const v = visGroups(); if (v.length && !v.some(g => g.id === U.grp)) { U.grp = v[0].id; U.edit = null; await loadMembers(); D.tasks = await API.tasks(U.grp); D.materials = await API.materials(U.grp) } render() }
+    else if (d.copy) { const txt = `Класс ‘Акиды: ${location.origin + location.pathname}\nКод группы: ${d.copy}`; try { await navigator.clipboard.writeText(txt); toast('Приглашение скопировано') } catch (x) { toast('Код группы: ' + d.copy) } }
     else if (d.auth) { U.auth = d.auth; U.authErr = ''; render() }
-    else if (d.demogo && DEMO) {
-      try {
-        await API.signIn('student@demo.local', 'demo123');
-      } catch (x) {
-        await API.signUp('Учитель (демо)', 'teacher@demo.local', 'demo123');
-        const g = await API.createGroup('Группа ‘Акида', 1, null);
-        await API.signOut();
-        await API.signUp('Ученик (демо)', 'student@demo.local', 'demo123');
-        await API.join(g.invite_code);
-      }
-      await boot();
-    }
+    else if (d.demogo && DEMO) { await API.seedDemo(d.demogo); await boot() }
     else if (d.google) await API.signInGoogle();
     else if (d.push) { try { if (d.push === 'on') { await pushOn(); toast('Уведомления включены — сейчас придёт пробное') } else { await pushOff(); toast('Уведомления выключены') } } catch (x) { toast(x.message || 'Не удалось изменить уведомления') } if (document.querySelector('.thov')) openTheme() }
     else if (d.open) { const [lv, n] = d.open.split(':').map(Number); await loadLevel(lv); U.course = LV(lv).c; U.level = lv; U.lesson = [lv, n]; render() }
@@ -824,7 +906,8 @@ document.addEventListener('click', async e => {
     else if (d.task) await startTask(d.task);
     else if (b.id === 'bell') await openInbox();
     else if (d.edit) { const [mode, id] = d.edit.split(':'); U.edit = U.edit?.id === id && U.edit.mode === mode ? null : { id, mode }; render() }
-        else if (d.deltask) { if (b.dataset.sure) { await API.deleteTask(d.deltask); D.tasks = await API.tasks(U.grp); render() } else { b.dataset.sure = 1; b.textContent = 'Точно удалить?' } }
+    else if (d.deltask) { if (b.dataset.sure) { await API.deleteTask(d.deltask); D.tasks = await API.tasks(U.grp); render() } else { b.dataset.sure = 1; b.textContent = 'Точно удалить?' } }
+    else if (d.delmat) { if (b.dataset.sure) { await API.deleteMaterial(d.delmat); D.materials = await API.materials(U.grp); toast('Материал удалён'); render() } else { b.dataset.sure = 1; b.textContent = 'Точно удалить?' } }
     else if (d.delmsg) { if (b.dataset.sure) { await API.deleteMessage(d.delmsg); D.sent = await API.sent(); render() } else { b.dataset.sure = 1; b.textContent = 'Точно удалить?' } }
     else if (d.goal) { await API.setGoal(+d.goal); D.me = await API.me(D.me.id); await refreshSrs(); U.goalEdit = false; render() }
     else if (d.o != null && Q && Q.ans == null) answer(+d.o);
@@ -837,14 +920,15 @@ document.addEventListener('click', async e => {
     else if (d.act === 'check' && Q) { const q = Q.list[Q.at]; Q.ans = rootOk(q); Q.first += q.rep ? 0 : 1; if (!q.rep) { if (Q.ans) Q.ok++; Q.log.push({ id: q.id, ok: Q.ans }) } if (!Q.ans && !q.rep) Q.list.push({ ...q, rep: true, sel: [] }); drawQ() }
     else if (d.card && Q) { const q = Q.list[Q.at]; if (d.card === 'show') { q.open = true; drawQ() } else { if (d.card === 'again' && !q.rep) Q.list.push({ ...q, rep: true, open: false }); if (Q.at + 1 < Q.list.length) { Q.at++; Q.ans = null; Q.pick = null; drawQ() } else finish() } }
     else if (d.period) { U.period = d.period; D.board = await API.board(U.period, isT() ? U.grp : null); render() }
+    else if (d.pbook) { U.pbook = d.pbook; U.plevel = LEVELS.find(L => L.c === U.pbook)?.n || 1; render() }
     else if (d.plevel) { U.plevel = +d.plevel; render() }
-    else if (d.grp) { U.grp = d.grp; U.edit = null; await loadMembers(); D.tasks = await API.tasks(U.grp); if (U.tab === 'progress') D.board = await API.board(U.period, U.grp); render() }
+    else if (d.grp) { U.grp = d.grp; U.edit = null; await loadMembers(); D.tasks = await API.tasks(U.grp); D.materials = await API.materials(U.grp); if (U.tab === 'progress') D.board = await API.board(U.period, U.grp); render() }
     else if (d.rm) { if (b.dataset.sure) { await API.removeMember(U.grp, d.rm); await loadMembers(); render() } else { b.dataset.sure = 1; b.textContent = 'Точно убрать?' } }
     else if (d.act === 'back') { U.lesson = null; U.tab = 'lessons'; render() }
     else if (d.act === 'next') { if (Q.quiet && Q.ans == null) commitQuiet(); if (Q.at + 1 < Q.list.length) { Q.at++; Q.ans = null; Q.pick = null; drawQ() } else finish() }
     else if (d.act === 'close' && Q?.kind === 'task') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '✓'; toast('Попытка одна. Нажмите ещё раз — результат будет засчитан как есть'); return } await finish() }
     else if (d.act === 'close') { if (Q && Q.at > 0 && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = '✓'; b.title = 'Нажмите ещё раз: результат не сохранится'; toast('Нажмите ещё раз, чтобы прервать — результат не сохранится'); return } Q = null; $('ov').classList.remove('show'); $('ov').innerHTML = ''; render() }
-    else if (b.id === 'logout' || b.id === 'logout2') { try { const s = PUSH_OK && await pushSub(); if (s) await API.pushDrop(s.endpoint) } catch (x) { } await API.signOut(); Object.assign(D, { user: null, me: null, group: null, prog: [], srs: { due: [], dueN: 0, total: 0 }, plan: null, tasks: [], inbox: [], sent: [], members: [], groups: [] }); U.grp = null; U.edit = null; U.tab = 'home'; U.auth = 'login'; U.lesson = null; U.course = null; U.level = null; render() }
+    else if (b.id === 'logout' || b.id === 'logout2') { try { const s = PUSH_OK && await pushSub(); if (s) await API.pushDrop(s.endpoint) } catch (x) { } await API.signOut(); Object.assign(D, { user: null, me: null, group: null, prog: [], srs: { due: [], dueN: 0, total: 0 }, plan: null, tasks: [], materials: [], inbox: [], sent: [], members: [], groups: [] }); U.grp = null; U.edit = null; U.tab = 'home'; U.auth = 'login'; U.lesson = null; U.course = null; U.level = null; render() }
   } catch (x) { fail(x) }
 });
 document.addEventListener('submit', async e => {
@@ -869,15 +953,22 @@ document.addEventListener('submit', async e => {
       if (t.open_from >= t.due) throw new Error('Закрытие должно быть позже открытия');
       await API.createTask(t); D.tasks = await API.tasks(U.grp); toast(ex ? 'Экзамен создан' : 'Задано'); render();
     }
+    if (f.id === 'f-mat') {
+      const lvVal = $('mat-l').value;
+      await API.createMaterial({ group_id: U.grp, title: $('mat-t').value.trim(), kind: $('mat-k').value, level: lvVal ? +lvVal : null, url: $('mat-u').value.trim(), body: $('mat-b').value.trim() });
+      D.materials = await API.materials(U.grp); toast('Материал добавлен'); render();
+    }
     if (f.id === 'f-msg') { const [kind, target] = $('mk').value.split(':'); await API.sendMessage(kind, target, $('mt').value, $('mb').value); D.sent = await API.sent(); toast('Отправлено'); render() }
-    if (f.id === 'f-grp') { const g = await API.createGroup($('gn').value.trim(), D.me.id, $('gg').value); D.groups.push(g); U.grp = g.id; if (U.sec !== 'all' && g.gender !== U.sec) U.sec = 'all'; await loadMembers(); D.tasks = await API.tasks(U.grp); toast('Группа создана'); render() }
+    if (f.id === 'f-grp') { const g = await API.createGroup($('gn').value.trim(), D.me.id, $('gg').value); D.groups.push(g); U.grp = g.id; if (U.sec !== 'all' && g.gender !== U.sec) U.sec = 'all'; await loadMembers(); D.tasks = await API.tasks(U.grp); D.materials = await API.materials(U.grp); toast('Группа создана'); render() }
   } catch (x) { U.authErr = ({ 'Invalid login credentials': 'Неверная почта или пароль', 'Email not confirmed': 'Почта не подтверждена. Откройте ссылку из письма, которое мы прислали при регистрации.', 'User already registered': 'Эта почта уже зарегистрирована. Войдите или восстановите пароль.', 'New password should be different from the old password.': 'Новый пароль должен отличаться от старого.' })[x.message] || (/rate limit|security purposes/i.test(x.message) ? 'Слишком много попыток. Подождите минуту и повторите.' : x.message); if (['f-auth', 'f-forgot', 'f-newpass'].includes(f.id)) render(); else fail(x) }
 });
 document.addEventListener('change', async e => {
   const el = e.target;
   try {
     if (el.dataset.all) { el.closest('details').querySelectorAll('input[name=les]').forEach(x => x.checked = el.checked); return }
-    if (el.id === 'g-sel') { U.grp = el.value; U.edit = null; await loadMembers(); D.tasks = await API.tasks(U.grp); render() }
+    if (el.id === 'g-sel') { U.grp = el.value; U.edit = null; await loadMembers(); D.tasks = await API.tasks(U.grp); D.materials = await API.materials(U.grp); if (U.tab === 'progress') D.board = await API.board(U.period, U.grp); render() }
+    else if (el.id === 'glv-sel') { const lv = +el.value; await API.setGroupLevel(U.grp, lv); const g = D.groups.find(x => x.id === U.grp); if (g) g.level = lv; toast('Текущая часть обновлена'); render() }
+    else if (el.id === 'plv-sel') { U.plevel = +el.value; render() }
     else if (el.dataset.mv && el.value) { await API.moveStudent(el.dataset.mv, el.value); await loadMembers(); toast('Ученик переведён'); render() }
   } catch (x) { fail(x) }
 });
