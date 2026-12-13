@@ -30,7 +30,8 @@ for path in sorted(glob.glob(os.path.join(R, 'content', 'part*.json'))):
                 'goal': l.get('goal') or '',
                 'review': bool(l.get('review')),
                 'final': bool(l.get('final')),
-                'unit': l.get('unit') or ''
+                'unit': l.get('unit') or '',
+                'q_n': len(l['questions'])
             }
             for l in d['lessons']
         ]

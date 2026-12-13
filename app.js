@@ -179,7 +179,7 @@ function sbApi() {
     async moveStudent(sid, g) { ok(await sb.rpc('move_student', { p_student: sid, p_group: g })) },
     async tasks(g) { const t = ok(await sb.from('tasks').select('*, task_attempts(student_id,ok,n,finished_at,late)').eq('group_id', g).order('created_at', { ascending: false })); return t.map(x => ({ ...x, attempts: x.task_attempts || [] })) },
     async myTasks(uid) { const t = ok(await sb.from('tasks').select('*, task_attempts(student_id,ok,n,finished_at,late)').order('due')); return t.map(x => ({ ...x, mine: (x.task_attempts || []).find(a => a.student_id === uid) || null })) },
-    async createTask(t) { const r = ok(await sb.from('tasks').insert(t).select('id').single()); await this.notify('task', r.id) },
+    async createTask(t) { let res = await sb.from('tasks').insert(t).select('id').single(); if (res.error && /min_part_pct/i.test(res.error.message || '')) { const { min_part_pct, ...rest } = t; res = await sb.from('tasks').insert(rest).select('id').single() } const r = ok(res); await this.notify('task', r.id) },
     async deleteTask(id) { ok(await sb.from('tasks').delete().eq('id', id)) },
     async taskStart(id) { return ok(await sb.rpc('task_start', { p_task: id })) },
     async taskSubmit(id, n, k) { return ok(await sb.rpc('task_submit', { p_task: id, p_n: n, p_ok: k })) },
@@ -601,7 +601,8 @@ const fmtDT = x => new Date(x).toLocaleString('ru-RU', { day: 'numeric', month: 
 const dtLocal = ms => { const x = new Date(ms - new Date().getTimezoneOffset() * 60000); return x.toISOString().slice(0, 16) };
 const taskLessons = t => t.lessons?.length ? t.lessons.map(x => x.split('.').map(Number)) : Array.from({ length: t.lesson_to - t.lesson_from + 1 }, (_, i) => [t.level, t.lesson_from + i]);
 const taskMeta = t => { const ls = taskLessons(t), lv = [...new Set(ls.map(x => x[0]))], ex = t.kind === 'exam';
-  return `${lv.map(lvName).join(', ')} · ${plural(ls.length, 'урок', 'урока', 'уроков')} · ${plural(t.n, 'вопрос', 'вопроса', 'вопросов')}${ex ? ` · ${t.minutes} мин` : ''} · ${ex ? `с ${fmtDT(t.open_from)} по ${fmtDT(t.due)}` : `сдать до ${fmtDT(t.due)}`}${t.pass_pct ? ` · проходной балл ${t.pass_pct}%` : ''}` };
+  const partsTxt = lv.length > 3 ? plural(lv.length, 'часть', 'части', 'частей') : lv.map(lvName).join(', ');
+  return `${partsTxt} · ${plural(ls.length, 'урок', 'урока', 'уроков')} · ${plural(t.n, 'вопрос', 'вопроса', 'вопросов')}${ex ? ` · ${t.minutes} мин` : ''} · ${ex ? `с ${fmtDT(t.open_from)} по ${fmtDT(t.due)}` : `сдать до ${fmtDT(t.due)}`}${t.pass_pct ? ` · проходной ${t.pass_pct}%` : ''}${ex && t.min_part_pct ? ` · не ниже ${t.min_part_pct}% в части` : ''}` };
 const taskVis = t => t.kind === 'hw' || (t.show_results !== false && Date.now() > +new Date(t.due));   // виден ли ученику результат
 const passTag = (t, a) => t.pass_pct ? (a.ok / a.n * 100 >= t.pass_pct ? ' · сдан' : ' · не сдан') : '';
 function taskAct(t) {
@@ -626,24 +627,48 @@ function lessonTree() {
       ${units.map(x => x.u ? box(`${arw(x.u.replace(/\s*\(\d+ уро\S+\)$/, ''))} <span class="mut small">(уроки ${x.ls[0].n}${x.ls.length > 1 ? '–' + x.ls[x.ls.length - 1].n : ''})</span>`, x.ls) : x.ls.map(l => box(`${l.n}. ${arw(l.title)}`, [l])).join('')).join('')}</details>`;
   }).join('') + '</details>').join('');
 }
+function examPartTree() {
+  return COURSES.map((c, idx) => {
+    const parts = LEVELS.filter(L => L.c === c.id);
+    return `<details class="ex-vol"><summary>Книга ${idx + 1} — ${esc(c.title)}</summary><div class="ex-list"><label class="ck"><input type="checkbox" data-all="1"> <b>вся книга</b></label>` + parts.map(L => {
+      const ls = (D.idx[L.n]?.lessons || []).filter(l => !l.review);
+      const qTot = ls.reduce((s, l) => s + (l.q_n || 0), 0);
+      const val = ls.map(l => L.n + '.' + l.n).join(',');
+      const shortT = L.title.replace(/^Часть\s+\d+\.\s*/, '');
+      return `<label class="ck"><input type="checkbox" name="les" value="${val}"> <span><b>Часть ${L.num} — ${esc(shortT)}</b> <span class="mut">(${ls.length} · ${qTot})</span></span></label>`;
+    }).join('') + '</div></details>';
+  }).join('');
+}
 function tasksTeacher(kind) {
   if (!U.grp) return '<p class="mut">Сначала создайте группу.</p>';
   const ex = kind === 'exam', list = D.tasks.filter(t => t.kind === kind), now = Date.now();
   const res = t => D.members.filter(m => !t.students || t.students.includes(m.id)).map(m => { const a = t.attempts.find(x => x.student_id === m.id); return `<tr><td>${esc(m.full_name)}</td><td class="n">${a?.finished_at ? `<b>${a.ok} из ${a.n}</b> (${Math.round(a.ok / a.n * 100)}%)${passTag(t, a)}${a.late ? ' · поздно' : ''}` : a ? 'прервал(а)' : '<span class="mut">не сдавал(а)</span>'}</td></tr>` }).join('');
-  return `<h1>${ex ? 'Экзамен' : 'Задания'}</h1>${groupSel()}
-   <h2>${ex ? 'Новый экзамен' : 'Новое домашнее задание'}</h2>
-   <form class="form card" id="f-task" data-kind="${kind}">
-    <div><label for="tt">Название</label><input type="text" id="tt" required maxlength="120" value="${ex ? 'Экзамен, ' + new Date().toLocaleString('ru-RU', { month: 'long', year: 'numeric' }) : ''}" placeholder="${ex ? '' : 'Например: Признаки имени'}"></div>
-    <div><label>${ex ? 'Какие уроки входят в экзамен' : 'По каким урокам задание'}</label><p class="mut small" style="margin:0 0 6px">Раскройте часть и отметьте уроки. Можно выбрать из нескольких частей.</p>${lessonTree()}</div>
-    <div class="row" style="gap:16px"><div><label for="tn">Вопросов</label><input type="text" inputmode="numeric" id="tn" value="${ex ? 30 : 15}" required style="width:90px"></div>${ex ? '<div><label for="tm">Минут</label><input type="text" inputmode="numeric" id="tm" value="40" required style="width:90px"></div>' : ''}</div>
-    <div class="row" style="gap:16px"><div><label for="ts">Открывается</label><input type="datetime-local" id="ts" value="${dtLocal(now)}" required style="width:auto"></div><div><label for="td">${ex ? 'Закрывается' : 'Срок сдачи'}</label><input type="datetime-local" id="td" value="${dtLocal(now + (ex ? 2 : 7) * 864e5)}" required style="width:auto"></div></div>
-    ${ex ? `<div><label for="tp">Проходной балл, % от всего экзамена</label><input type="text" inputmode="numeric" id="tp" value="85" style="width:90px"><p class="mut small" style="margin:6px 0 0">0 — без проходного балла.</p></div>
-    <label class="ck"><input type="checkbox" id="tsr" checked> <b>Показать ученикам результат после закрытия экзамена</b></label>` : ''}
-    <div><label>Кому</label><p class="mut small" style="margin:0 0 6px">Если никого не отметить, ${ex ? 'экзамен' : 'задание'} получит вся группа. Если отметить учеников, его увидят только они.</p>
-     <details class="tree"><summary>Только выбранным ученикам</summary>${D.members.map(m => `<label class="ck"><input type="checkbox" name="stu" value="${m.id}"> ${esc(m.full_name)}</label>`).join('') || '<p class="mut small">В группе пока нет учеников.</p>'}</details></div>
-    <button class="btn">${ex ? 'Создать экзамен' : 'Задать группе'}</button></form>
-   <h2>${ex ? 'Назначенные экзамены' : 'Заданные'}</h2>${list.map(t => `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><div><b>${esc(t.title)}</b>${t.students ? ` <span class="tag">выбранным: ${t.students.length}</span>` : ''}<div class="mut small">${taskMeta(t)}</div></div><button class="btn sm del" data-deltask="${t.id}">Удалить</button></div>
+  const assigned = `<h2>${ex ? 'Назначенные экзамены' : 'Заданные'}</h2>${list.map(t => `<div class="card" style="margin-top:12px;max-width:600px"><div class="row" style="justify-content:space-between"><div><b>${esc(t.title)}</b>${t.students ? ` <span class="tag">выбранным: ${t.students.length}</span>` : ''}<div class="mut small">${taskMeta(t)}</div></div><button class="btn sm del" data-deltask="${t.id}">Удалить</button></div>
      <details style="margin-top:8px"><summary class="small" style="cursor:pointer;font-weight:700">Результаты: сдали ${t.attempts.filter(a => a.finished_at).length} из ${t.students ? t.students.length : D.members.length}</summary><table><tbody>${res(t)}</tbody></table></details></div>`).join('') || `<p class="mut">Пока ничего не ${ex ? 'назначено' : 'задано'}.</p>`}`;
+  if (ex) {
+    return `<h1>Новый экзамен</h1>${groupSel()}
+   <form class="form card ex-form" id="f-task" data-kind="exam">
+    <div><label for="tt">Название</label><input type="text" id="tt" required maxlength="120" value="Экзамен, ${new Date().toLocaleString('ru-RU', { month: 'long', year: 'numeric' })}"></div>
+    <div><label>Какие части входят в экзамен</label><p class="mut small" style="margin:0 0 6px">В скобках: уроков · вопросов.</p>${examPartTree()}</div>
+    <div class="ex-nums"><div><label for="tn">Вопросов</label><input type="text" inputmode="numeric" id="tn" value="30" required></div><div><label for="tm">Минут</label><input type="text" inputmode="numeric" id="tm" value="40" required></div></div>
+    <div class="ex-grid2"><div><label for="ts">Открывается</label><input type="datetime-local" id="ts" value="${dtLocal(now)}" required></div><div><label for="td">Закрывается</label><input type="datetime-local" id="td" value="${dtLocal(now + 2 * 864e5)}" required></div></div>
+    <div class="ex-grid2"><div><label for="tp">Проходной балл, % от всего экзамена</label><input type="text" inputmode="numeric" id="tp" class="sm-num" value="85"></div><div><label for="tpm">Не ниже, % в каждой части</label><input type="text" inputmode="numeric" id="tpm" class="sm-num" value="70"></div></div>
+    <label class="ck"><input type="checkbox" id="tsr" checked> <b>Показать ученикам результат после закрытия экзамена</b></label>
+    <p class="mut small" style="margin:-8px 0 0">0 — без проходного балла. «Каждая часть» — каждая выбранная часть по отдельности.</p>
+    <div><label>Кому</label><p class="mut small" style="margin:0 0 4px">Если никого не отметить, экзамен получит вся группа. Если отметить учеников, экзамен увидят только они.</p>
+     <details class="ex-vol"><summary>Только выбранным ученикам</summary><div class="ex-list">${D.members.map(m => `<label class="ck"><input type="checkbox" name="stu" value="${m.id}"> ${esc(m.full_name)}</label>`).join('') || '<p class="mut small">В группе пока нет учеников.</p>'}</div></details></div>
+    <button class="btn ex-submit">Создать экзамен</button></form>${assigned}`;
+  }
+  return `<h1>Задания</h1>${groupSel()}
+   <h2>Новое домашнее задание</h2>
+   <form class="form card" id="f-task" data-kind="hw">
+    <div><label for="tt">Название</label><input type="text" id="tt" required maxlength="120" value="" placeholder="Например: Имена и атрибуты Аллаха"></div>
+    <div><label>По каким урокам задание</label><p class="mut small" style="margin:0 0 6px">Раскройте часть и отметьте уроки. Можно выбрать из нескольких частей.</p>${lessonTree()}</div>
+    <div class="row" style="gap:16px"><div><label for="tn">Вопросов</label><input type="text" inputmode="numeric" id="tn" value="15" required style="width:90px"></div></div>
+    <div class="row" style="gap:16px"><div><label for="ts">Открывается</label><input type="datetime-local" id="ts" value="${dtLocal(now)}" required style="width:auto"></div><div><label for="td">Срок сдачи</label><input type="datetime-local" id="td" value="${dtLocal(now + 7 * 864e5)}" required style="width:auto"></div></div>
+    <div><label>Кому</label><p class="mut small" style="margin:0 0 6px">Если никого не отметить, задание получит вся группа. Если отметить учеников, его увидят только они.</p>
+     <details class="tree"><summary>Только выбранным ученикам</summary>${D.members.map(m => `<label class="ck"><input type="checkbox" name="stu" value="${m.id}"> ${esc(m.full_name)}</label>`).join('') || '<p class="mut small">В группе пока нет учеников.</p>'}</details></div>
+    <button class="btn">Задать группе</button></form>${assigned}`;
 }
 function messagesView() {
   const opts = [`<option value="all:">Всем ученикам</option>`, `<option value="class:m">Мужской класс</option>`, `<option value="class:f">Женский класс</option>`]
@@ -972,14 +997,15 @@ document.addEventListener('submit', async e => {
     if (f.id === 'f-rename') { await API.setStudentName(U.edit.id, $('rn').value); U.edit = null; await loadMembers(); toast('Имя изменено'); render() }
     if (f.id === 'f-task') {
       const num = id => parseInt($(id)?.value, 10), kind = f.dataset.kind, ex = kind === 'exam';
-      const les = [...new Set([...f.querySelectorAll('input[name=les]:checked')].flatMap(x => x.value.split(',')))], stu = [...f.querySelectorAll('input[name=stu]:checked')].map(x => x.value);
-      if (!les.length) throw new Error('Отметьте хотя бы один урок');
+      const les = [...new Set([...f.querySelectorAll('input[name=les]:checked')].flatMap(x => x.value.split(',')).filter(Boolean))], stu = [...f.querySelectorAll('input[name=stu]:checked')].map(x => x.value);
+      if (!les.length) throw new Error(ex ? 'Отметьте хотя бы одну часть' : 'Отметьте хотя бы один урок');
       const first = les.map(x => x.split('.').map(Number)).filter((x, _, a) => x[0] === a[0][0]);
       const t = { kind, group_id: U.grp, teacher_id: D.me.id, title: $('tt').value.trim(), level: first[0][0], lesson_from: Math.min(...first.map(x => x[1])), lesson_to: Math.max(...first.map(x => x[1])), lessons: les, n: num('tn'), minutes: ex ? num('tm') : null,
-        open_from: new Date($('ts').value).toISOString(), due: new Date($('td').value).toISOString(), pass_pct: ex ? (num('tp') || 0) : 0, show_results: ex ? $('tsr').checked : true, students: stu.length ? stu : null };
+        open_from: new Date($('ts').value).toISOString(), due: new Date($('td').value).toISOString(), pass_pct: ex ? (num('tp') || 0) : 0, min_part_pct: ex ? (num('tpm') || 0) : 0, show_results: ex ? $('tsr').checked : true, students: stu.length ? stu : null };
       if (!(t.n >= 5 && t.n <= 60)) throw new Error('Вопросов: от 5 до 60');
       if (ex && !(t.minutes >= 3 && t.minutes <= 180)) throw new Error('Минут: от 3 до 180');
       if (!(t.pass_pct >= 0 && t.pass_pct <= 100)) throw new Error('Проходной балл: от 0 до 100');
+      if (!(t.min_part_pct >= 0 && t.min_part_pct <= 100)) throw new Error('Минимум в каждой части: от 0 до 100');
       if (t.open_from >= t.due) throw new Error('Закрытие должно быть позже открытия');
       await API.createTask(t); D.tasks = await API.tasks(U.grp); toast(ex ? 'Экзамен создан' : 'Задано'); render();
     }
@@ -996,6 +1022,7 @@ document.addEventListener('change', async e => {
   const el = e.target;
   try {
     if (el.dataset.all) { el.closest('details').querySelectorAll('input[name=les]').forEach(x => x.checked = el.checked); return }
+    if (el.name === 'les') { const det = el.closest('details'), all = det?.querySelector('input[data-all]'); if (all) { const boxes = [...det.querySelectorAll('input[name=les]')]; all.checked = boxes.length > 0 && boxes.every(x => x.checked) } return }
     if (el.id === 'g-sel') { U.grp = el.value; U.edit = null; await loadMembers(); D.tasks = await API.tasks(U.grp); D.materials = await API.materials(U.grp); if (U.tab === 'progress') D.board = await API.board(U.period, U.grp); render() }
     else if (el.id === 'glv-sel') { const lv = +el.value; await API.setGroupLevel(U.grp, lv); const g = D.groups.find(x => x.id === U.grp); if (g) g.level = lv; toast('Текущая часть обновлена'); render() }
     else if (el.id === 'plv-sel') { U.plevel = +el.value; render() }

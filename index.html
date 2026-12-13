@@ -100,7 +100,7 @@ h2{font-size:21px;margin:28px 0 12px}
 .line .ar{font-size:27px;display:block;text-align:right;line-height:1.6}
 .line.speaking .ar{color:var(--ind)}
 .gram{white-space:pre-line;unicode-bidi:plaintext;font-size:17px;line-height:1.9}
-input[type=text],input[type=email],input[type=password],input[type=search],input[type=date],select,textarea{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px;width:100%}
+input[type=text],input[type=email],input[type=password],input[type=search],input[type=date],input[type=datetime-local],select,textarea{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px;width:100%}
 textarea{min-height:120px;resize:vertical}
 input.arin,textarea.arin{font-family:Amiri,serif;font-size:20px;direction:rtl}
 label{font-weight:700;font-size:14px;display:block;margin-bottom:4px}
@@ -247,6 +247,20 @@ label.ck{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-weight:4
 .blk-scholar{border-left-color:#7c5295;background:color-mix(in srgb,#7c5295 7%,var(--card))}.blk-scholar .lbl{color:#653f7d}
 .blk-note{border-left-color:#b45309;background:color-mix(in srgb,#b45309 7%,var(--card));font-size:14px}.blk-note .lbl{color:#92400e}
 .lg{display:inline-block;font-size:11.5px;font-weight:800;padding:1px 8px;border-radius:99px;margin:2px 2px 2px 0}.lg-m{background:color-mix(in srgb,#c98a1c 18%,var(--card));color:#9a6608}.lg-s{background:color-mix(in srgb,var(--ind) 14%,var(--card));color:var(--ind)}.lg-a{background:color-mix(in srgb,#1f8a5b 15%,var(--card));color:#166d47}.lg-h{background:color-mix(in srgb,#0e7c86 15%,var(--card));color:#0b6169}.lg-u{background:color-mix(in srgb,#7c5295 15%,var(--card));color:#653f7d}
+.ex-form{max-width:600px;padding:20px 22px;gap:16px}
+.ex-vol{margin:2px 0;padding:0;border:0;background:none}
+.ex-vol>summary{cursor:pointer;font-weight:700;padding:5px 0;font-size:15px;user-select:none}
+.ex-vol .ex-list{padding:2px 0 6px 2px}
+.ex-vol label.ck{padding:4px 0;font-size:14.5px;line-height:1.4;align-items:flex-start}
+.ex-vol label.ck input{width:17px;height:17px;margin:3px 0 0}
+.ex-vol .mut{white-space:nowrap}
+.ex-nums{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end}
+.ex-nums>div{min-width:86px}
+.ex-nums input[type=text],.ex-grid2 input.sm-num{width:84px;min-height:38px;padding:6px 10px;border-radius:8px;font-size:15px}
+.ex-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;align-items:end}
+.ex-grid2 input[type=datetime-local]{min-height:40px;padding:6px 10px;border-radius:8px;font-size:14.5px}
+.ex-submit{width:100%;min-height:48px;border-radius:12px;font-size:16px}
+@media(max-width:520px){.ex-grid2{grid-template-columns:1fr}}
 </style></head><body>
 <div id="demo" hidden>Демо-режим: данные хранятся только в этом браузере</div>
 <header><div class="bar"><div class="logo"><span>Класс ‘Акиды</span></div><span class="who-me" id="me"></span><button class="chip" id="bell" hidden aria-label="Сообщения"></button><button type="button" class="chip" id="thbtn" aria-label="Настройки" title="Настройки" style="min-height:36px;min-width:44px;padding:5px 9px;line-height:1;display:inline-flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="btn alt sm" id="logout" hidden>Выйти</button></div><nav id="nav"></nav></header>
