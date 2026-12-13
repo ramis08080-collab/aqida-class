@@ -590,8 +590,9 @@ function materialsView() {
    <div class="list">${D.materials.map(m => matItem(m, true)).join('') || '<p class="mut">Материалы для этой группы пока не добавлены.</p>'}</div>`;
 }
 function courseCard(c) {
+  const num = COURSES.indexOf(c) + 1;
   const lv = isT() ? null : curLevel(c.id), L = lv && LV(lv), tot = lv ? lastN(lv) : 0, done = lv ? lvDone(lv) : 0;
-  return `<button class="li crs ${c.id}" data-course="${c.id}"><span class="cic ar" aria-hidden="true">${c.ar}</span><span class="grow"><span class="t">${c.title}</span><span class="sub2">(${c.sub})${L ? ` · часть ${L.num}: ${done} из ${tot}` : ''}</span></span><span>›</span></button>`;
+  return `<button class="li crs ${c.id}" data-course="${c.id}"><span class="cic" aria-hidden="true"><b>${num}</b><small>КНИГА</small></span><span class="grow"><span class="t">${c.title}</span><span class="sub2">(${c.sub})${L ? ` · часть ${L.num}: ${done} из ${tot}` : ''}</span></span><span>›</span></button>`;
 }
 const visGroups = () => D.groups.filter(g => U.sec === 'all' || g.gender === U.sec);
 const MON = ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
