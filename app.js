@@ -82,27 +82,66 @@ let tt; const toast = m => { const t = $('toast'); t.textContent = m; t.classLis
 const fail = e => { console.error(e); toast(e?.message || 'Ошибка. Попробуйте ещё раз') };
 const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return n + ' ' + (m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c) };
 
-/* ===== оформление: тема и светлый/тёмный режим (хранится в браузере) ===== */
+/* ===== оформление: тема, режим и шрифты (хранится в браузере) ===== */
 const THEMES = [['indigo', 'Индиго', '#2f2a9e', '#ffbf2e'], ['emerald', 'Изумруд', '#0f6e56', '#e8b84a'], ['sand', 'Песок', '#993c1d', '#f2c14e'], ['sea', 'Синева', '#185fa5', '#ffbf2e'], ['garnet', 'Гранат', '#8e2a4b', '#f0b84a'], ['night', 'Ночь и золото', '#1f2433', '#e3b94a']];
 const TMODES = [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']];
-const TH = (() => { let t = 'night', m = 'light'; try { t = localStorage.getItem('theme') || t; m = localStorage.getItem('theme_mode') || m } catch (e) { } if (!THEMES.some(x => x[0] === t)) t = 'night'; if (!TMODES.some(x => x[0] === m)) m = 'light'; return { t, m } })();
-function applyTheme(t, m) {
-  TH.t = t; TH.m = m; const e = document.documentElement;
+const TFONTS = [
+  ['manrope', 'Обычный', 'Manrope · по умолчанию', 'Manrope,system-ui,sans-serif', ''],
+  ['literata', 'Книжный', 'Literata', "'Literata',Georgia,serif", 'Literata:wght@400;600;700'],
+  ['ptserif', 'Академический', 'PT Serif', "'PT Serif',Georgia,serif", 'PT+Serif:wght@400;700'],
+  ['golos', 'Спокойный', 'Golos Text', "'Golos Text',system-ui,sans-serif", 'Golos+Text:wght@400;600;700']
+];
+const ARFONTS = [
+  ['amiri', 'Amiri', 'Amiri,serif', ''],
+  ['scheh', 'Scheherazade', "'Scheherazade New',serif", 'Scheherazade+New:wght@400;700'],
+  ['noto', 'Noto Naskh', "'Noto Naskh Arabic',serif", 'Noto+Naskh+Arabic:wght@400;700']
+];
+const FSIZES = [['md', 'Обычный'], ['lg', 'Крупнее'], ['xl', 'Большой']];
+const _loadedFonts = new Set();
+function loadFont(spec) {
+  if (!spec || _loadedFonts.has(spec)) return;
+  _loadedFonts.add(spec);
+  const lk = document.createElement('link');
+  lk.rel = 'stylesheet';
+  lk.href = 'https://fonts.googleapis.com/css2?family=' + spec + '&display=swap';
+  document.head.appendChild(lk);
+}
+const TH = (() => {
+  let t = 'night', m = 'light', f = 'manrope', af = 'amiri', fs = 'md';
+  try { t = localStorage.getItem('theme') || t; m = localStorage.getItem('theme_mode') || m; f = localStorage.getItem('font_ru') || f; af = localStorage.getItem('font_ar') || af; fs = localStorage.getItem('font_sz') || fs } catch (e) { }
+  if (!THEMES.some(x => x[0] === t)) t = 'night';
+  if (!TMODES.some(x => x[0] === m)) m = 'light';
+  if (!TFONTS.some(x => x[0] === f)) f = 'manrope';
+  if (!ARFONTS.some(x => x[0] === af)) af = 'amiri';
+  if (!FSIZES.some(x => x[0] === fs)) fs = 'md';
+  return { t, m, f, af, fs };
+})();
+function applyTheme(t, m, f = TH.f, af = TH.af, fs = TH.fs) {
+  TH.t = t; TH.m = m; TH.f = f; TH.af = af; TH.fs = fs;
+  const e = document.documentElement;
   if (t === 'indigo') delete e.dataset.theme; else e.dataset.theme = t;
   if (m === 'auto') delete e.dataset.mode; else e.dataset.mode = m;
-  try { localStorage.setItem('theme', t); localStorage.setItem('theme_mode', m) } catch (x) { }
+  if (f === 'manrope') delete e.dataset.font; else e.dataset.font = f;
+  if (af === 'amiri') delete e.dataset.arfont; else e.dataset.arfont = af;
+  if (fs === 'md') delete e.dataset.fsize; else e.dataset.fsize = fs;
+  loadFont(TFONTS.find(x => x[0] === f)?.[4]);
+  loadFont(ARFONTS.find(x => x[0] === af)?.[3]);
+  try { localStorage.setItem('theme', t); localStorage.setItem('theme_mode', m); localStorage.setItem('font_ru', f); localStorage.setItem('font_ar', af); localStorage.setItem('font_sz', fs) } catch (x) { }
   const mt = document.querySelector('meta[name=theme-color]'); if (mt && document.body) mt.content = getComputedStyle(document.body).backgroundColor;
 }
-applyTheme(TH.t, TH.m);
+applyTheme(TH.t, TH.m, TH.f, TH.af, TH.fs);
 function themeHtml() {
   return `<div class="thp" role="dialog" aria-modal="true" aria-label="Настройки"><h3 style="margin:0 0 6px">Настройки</h3>
    <div class="mut small">Цвет</div><div class="thg">${THEMES.map(([k, n, a, s2]) => `<button type="button" data-th="${k}" class="${TH.t === k ? 'on' : ''}" aria-pressed="${TH.t === k}"><i style="background:linear-gradient(135deg,${a} 0 60%,${s2} 60% 100%)"></i><span>${n}</span></button>`).join('')}</div>
    <div class="mut small">Режим</div><div class="thm">${TMODES.map(([k, n]) => `<button type="button" class="chip ${TH.m === k ? 'on' : ''}" data-thm="${k}" aria-pressed="${TH.m === k}">${n}</button>`).join('')}</div>
+   <div class="mut small">Шрифт текста уроков</div><div class="thf-g">${TFONTS.map(([k, n, sub, fam]) => `<button type="button" data-thf="${k}" class="${TH.f === k ? 'on' : ''}" aria-pressed="${TH.f === k}" style="font-family:${fam}"><b>${n}</b><span>${sub}</span></button>`).join('')}</div>
+   <div class="mut small">Арабский шрифт</div><div class="thm">${ARFONTS.map(([k, n, fam]) => `<button type="button" class="chip ${TH.af === k ? 'on' : ''}" data-thaf="${k}" aria-pressed="${TH.af === k}"><span style="font-family:${fam};font-size:18px;margin-inline-end:6px">الْحُسْنَى</span>${n}</button>`).join('')}</div>
+   <div class="mut small">Размер текста в уроках</div><div class="thm">${FSIZES.map(([k, n]) => `<button type="button" class="chip ${TH.fs === k ? 'on' : ''}" data-thfs="${k}" aria-pressed="${TH.fs === k}">${n}</button>`).join('')}</div>
    ${D.me ? `<div class="mut small">Имя</div><form class="row" id="f-name" style="margin:8px 0 16px;gap:8px"><input type="text" id="nm" required value="${esc(D.me.full_name)}" style="flex:1;min-width:0" aria-label="Имя и фамилия"><button class="btn alt sm">Сохранить</button></form>${D.group && !isT() ? `<p class="mut small" style="margin:-6px 0 14px">Группа: <b>${esc(D.group.name)}</b> · ${esc(D.user?.email || '')}</p>` : ''}` : ''}
    ${D.me && !DEMO ? `<div class="mut small">Уведомления</div>${PUSH_OK ? `<div class="row" style="margin:8px 0 6px;gap:8px;align-items:center"><span style="flex:1">${D.push ? 'Включены на этом устройстве' : 'Выключены на этом устройстве'}</span><button type="button" class="btn alt sm" data-push="${D.push ? 'off' : 'on'}">${D.push ? 'Выключить' : 'Включить'}</button></div><p class="mut small" style="margin:0 0 14px">${isT() ? 'Учителю придёт только пробное уведомление — для проверки.' : 'Сообщения учителя, новые задания и напоминание за день до срока.'}</p>` : `<p class="mut small" style="margin:8px 0 14px">${IOS ? 'На iPhone и iPad уведомления работают, если добавить сайт на экран «Домой»: откройте его в Safari, нажмите «Поделиться» → «На экран „Домой“», запустите с экрана и включите уведомления здесь.' : 'Этот браузер не поддерживает уведомления.'}</p>`}` : ''}
    <button type="button" class="btn" data-thx style="width:100%">Готово</button></div>`;
 }
-function openTheme() { let ov = document.querySelector('.thov'); if (!ov) { ov = document.createElement('div'); ov.className = 'thov'; document.body.appendChild(ov) } ov.innerHTML = themeHtml() }
+function openTheme() { TFONTS.forEach(x => loadFont(x[4])); ARFONTS.forEach(x => loadFont(x[3])); let ov = document.querySelector('.thov'); if (!ov) { ov = document.createElement('div'); ov.className = 'thov'; document.body.appendChild(ov) } ov.innerHTML = themeHtml() }
 function closeTheme() { document.querySelector('.thov')?.remove(); $('thbtn')?.focus() }
 
 /* ===== уведомления (Web Push) ===== */
@@ -942,7 +981,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   try {
     if (d.tab) { U.tab = d.tab; U.lesson = null; if (d.tab === 'lessons') { U.course = null; U.level = null } if (d.tab === 'rating' || d.tab === 'stats' || (d.tab === 'progress' && U.grp)) D.board = await API.board(U.period, isT() ? U.grp : null); render() }
-    else if (d.th || d.thm) { applyTheme(d.th || TH.t, d.thm || TH.m); openTheme() }
+    else if (d.th || d.thm || d.thf || d.thaf || d.thfs) { applyTheme(d.th || TH.t, d.thm || TH.m, d.thf || TH.f, d.thaf || TH.af, d.thfs || TH.fs); openTheme() }
     else if (d.thx != null) closeTheme();
     else if (b.id === 'thbtn' || d.gear) openTheme();
     else if (d.sec) { U.sec = d.sec; const v = visGroups(); if (v.length && !v.some(g => g.id === U.grp)) { U.grp = v[0].id; U.edit = null; await loadMembers(); D.tasks = await API.tasks(U.grp); D.materials = await API.materials(U.grp) } render() }
