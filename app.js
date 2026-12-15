@@ -2,7 +2,7 @@
    Движок: на основе qawaid-class (группы с кодом, очки, рейтинг, панель учителя, SRS).
    Содержание уроков — content/*.json (указатель — content/index.json). Пока URL Supabase не задан, работает демо-режим. */
 'use strict';
-const CFG = { url: '', key: '', vapid: '' };   // Заполняется при подключении вашего нового проекта Supabase
+const CFG = { url: 'https://api.darulmaarif.ru', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjIwMDAwMDAwMDB9.00lodS8B7xvdCUJ8Nr7HgBuWmBN4bYIpKtJlO_eP8OU', vapid: '' };   // Self-hosted Supabase на Beget VPS
 const DEMO = !CFG.url || new URLSearchParams(location.search).has('demo');   // ?demo — пробный режим: данные только в браузере
 const COURSES = [
   { id: 'aqida', title: 'Шарх ‘Акида', sub: 'вероубеждение ахль ас-Сунна', ar: 'شَرْحُ عَقِيدَةِ أَهْلِ السُّنَّةِ وَالجَمَاعَةِ' },
