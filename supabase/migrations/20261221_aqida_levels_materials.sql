@@ -10,7 +10,7 @@ declare
   d text;
   n text;
 begin
-  select pg_get_functiondef('public.lesson_submit(uuid,text,smallint,smallint,smallint,smallint,smallint,boolean)'::regprocedure) into d;
+  select pg_get_functiondef('public.lesson_submit(uuid,text,int,int,int,int,int,boolean)'::regprocedure) into d;
   n := replace(d, 'not (p_level between 1 and 4 or p_level between 11 and 13 or p_level between 21 and 23)', 'not (p_level between 1 and 200)');
   n := replace(n, '(p_level between 1 and 4 or p_level between 11 and 13 or p_level between 21 and 23)', '(p_level between 1 and 200)');
   if n <> d then
