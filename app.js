@@ -7,6 +7,7 @@ const DEMO = !CFG.url || new URLSearchParams(location.search).has('demo');   // 
 const COURSES = [
   { id: 'aqida', title: 'Шарх ‘Акида', sub: 'вероубеждение ахль ас-Сунна', ar: 'شَرْحُ عَقِيدَةِ أَهْلِ السُّنَّةِ وَالجَمَاعَةِ' },
   { id: 'muthla', title: 'Шарх аль-Кава‘ид аль-Мусля', sub: 'правила имён и атрибутов Аллаха', ar: 'شَرْحُ القَوَاعِدِ المُثْلَى' },
+  { id: 'tawhid', title: 'Аль-Кауль аль-Муфид', sub: 'шарх на «Китаб ат-Таухид»', ar: 'القَوْلُ المُفِيدُ عَلَى كِتَابِ التَّوْحِيدِ' },
 ];
 const LEVELS = [
   { n: 1, c: 'aqida', num: 1, title: 'Часть 1. Введения (комментатора и автора)', book: '«Шарх Акыды Ахль ас-Сунна ва-ль-Джама‘а» Ибн Усаймина (стр. 19–46)', file: 'content/part1.json' },
@@ -63,6 +64,11 @@ const LEVELS = [
   { n: 52, c: 'muthla', num: 26, title: 'Часть 26. Заключение (ч. 3): вопрос такфира и тафсика сторонников та’виля', book: '«Шарх аль-Кава‘ид аль-Мусля» Ибн ‘Усаймина (стр. 482–497)', file: 'content/part52.json' },
   { n: 53, c: 'muthla', num: 27, title: 'Часть 27. Заключение (ч. 4): условия и препятствия такфира и слова Ибн Таймийи', book: '«Шарх аль-Кава‘ид аль-Мусля» Ибн ‘Усаймина (стр. 498–511)', file: 'content/part53.json' },
   { n: 54, c: 'muthla', num: 28, title: 'Часть 28. Заключение (ч. 5 — финал книги): различие слова и говорящего и заключительная мольба', book: '«Шарх аль-Кава‘ид аль-Мусля» Ибн ‘Усаймина (стр. 512–526)', file: 'content/part54.json' },
+  { n: 55, c: 'tawhid', num: 1, title: 'Часть 1. Китаб ат-Таухид (ч. 1): определение и три вида таухида, аяты 51:56, 16:36, 17:23 и 4:36', book: '«Аль-Кауль аль-Муфид ‘аля Китаб ат-Таухид» Ибн ‘Усаймина (стр. 16–32)', file: 'content/part55.json' },
+  { n: 56, c: 'tawhid', num: 2, title: 'Часть 2. Китаб ат-Таухид (ч. 2): десять заповедей (6:151–153), хадис Му‘аза и вопросы главы', book: '«Аль-Кауль аль-Муфид ‘аля Китаб ат-Таухид» Ибн ‘Усаймина (стр. 32–49)', file: 'content/part56.json' },
+  { n: 57, c: 'tawhid', num: 3, title: 'Часть 3. Глава о достоинстве таухида и том, какие грехи он искупает', book: '«Аль-Кауль аль-Муфид ‘аля Китаб ат-Таухид» Ибн ‘Усаймина (стр. 50–72)', file: 'content/part57.json' },
+  { n: 58, c: 'tawhid', num: 4, title: 'Часть 4. Глава о том, что воплотивший таухид войдёт в Рай без расчёта', book: '«Аль-Кауль аль-Муфид ‘аля Китаб ат-Таухид» Ибн ‘Усаймина (стр. 73–89)', file: 'content/part58.json' },
+  { n: 59, c: 'tawhid', num: 5, title: 'Часть 5. Главы о страхе перед ширком и о призыве к свидетельству «ля иляха илля Ллах»', book: '«Аль-Кауль аль-Муфид ‘аля Китаб ат-Таухид» Ибн ‘Усаймина (стр. 90–114)', file: 'content/part59.json' },
 ];
 const LV = n => LEVELS.find(L => L.n === n);
 const CR = id => COURSES.find(c => c.id === id);
@@ -740,7 +746,7 @@ function lessonView() {
     if (t.type === 'note') return `<div class="blk blk-note"><div class="lbl">Примечание переводчика</div><p>${arw(t.text)}</p></div>`;
     return `<p>${arw(t.text || '')}</p>`;
   };
-  const matnLbl = LV(lv)?.c === 'muthla' ? 'текст «аль-Кава‘ид аль-Мусля»' : 'текст «Акыды»';
+  const matnLbl = LV(lv)?.c === 'tawhid' ? 'текст «Китаб ат-Таухид»' : LV(lv)?.c === 'muthla' ? 'текст «аль-Кава‘ид аль-Мусля»' : 'текст «Акыды»';
   const sharh = (l.sharh || []).length ? `<div class="card" style="margin-top:14px"><h3>Матн и шарх</h3><p class="mut small" style="margin:0 0 10px;line-height:1.7"><span class="lg lg-m">Матн</span> ${matnLbl} · <span class="lg lg-s">Шарх</span> разъяснение Ибн Усаймина · <span class="lg lg-a">Аят</span> · <span class="lg lg-h">Хадис</span> · <span class="lg lg-u">Слова учёных</span></p>${l.sharh.map((x, i) => `<details class="sh"${i === 0 ? ' open' : ''}><summary>${arw(x.title)}</summary>${(x.matn || []).length ? `<div class="mtn${x.matn_kind === 'sharh' ? ' q' : ''}"><div class="lbl">${x.matn_kind === 'sharh' ? 'Текст шарха (оригинал)' : 'Матн · ' + matnLbl}</div>${x.matn.map(bayt).join('')}${x.matn_ru ? `<p class="mru"><b>Перевод:</b> ${arw(x.matn_ru)}</p>` : ''}</div>` : ''}<div class="shr"><div class="lbl">Шарх · разъяснение Мухаммада ибн Салиха аль-Усаймина</div>${x.body.map(shItem).join('')}${x.src ? `<p class="mut small">${arw(x.src)}</p>` : ''}</div></details>`).join('')}</div>` : '';
   const theoryCard = (l.theory || []).length ? `<div class="card" style="margin-top:14px">${l.theory.map(t => `<p>${arw(t)}</p>`).join('')}</div>` : '';
   const terms = (l.terms || []).length ? `<div class="card" style="margin-top:14px"><h3>Термины</h3>${l.terms.map(t => `<div class="term"><span class="ar">${esc(t.ar)}</span><span>${arw(t.ru)}</span></div>`).join('')}</div>` : '';
