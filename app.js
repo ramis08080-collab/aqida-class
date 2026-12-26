@@ -8,6 +8,7 @@ const COURSES = [
   { id: 'aqida', title: 'Шарх ‘Акида', sub: 'вероубеждение ахль ас-Сунна', ar: 'شَرْحُ عَقِيدَةِ أَهْلِ السُّنَّةِ وَالجَمَاعَةِ' },
   { id: 'muthla', title: 'Шарх аль-Кава‘ид аль-Мусля', sub: 'правила имён и атрибутов Аллаха', ar: 'شَرْحُ القَوَاعِدِ المُثْلَى' },
   { id: 'tawhid', title: 'Аль-Кауль аль-Муфид', sub: 'шарх на «Китаб ат-Таухид»', ar: 'القَوْلُ المُفِيدُ عَلَى كِتَابِ التَّوْحِيدِ' },
+  { id: 'wasitiyya', title: 'Шарх аль-‘Акида аль-Васитийя', sub: 'вероубеждение Ибн Таймийи', ar: 'شَرْحُ العَقِيدَةِ الوَاسِطِيَّةِ' },
 ];
 const LEVELS = [
   { n: 1, c: 'aqida', num: 1, title: 'Часть 1. Введения (комментатора и автора)', book: '«Шарх Акыды Ахль ас-Сунна ва-ль-Джама‘а» Ибн Усаймина (стр. 19–46)', file: 'content/part1.json' },
@@ -104,6 +105,11 @@ const LEVELS = [
   { n: 92, c: 'tawhid', num: 38, title: 'Часть 38. Завет (зимма) Аллаха и Его Пророка; клятва именем Аллаха в требовании к Нему', book: '«Аль-Кауль аль-Муфид ‘аля Китаб ат-Таухид» Ибн ‘Усаймина (стр. 787–809)', file: 'content/part92.json' },
   { n: 93, c: 'tawhid', num: 39, title: 'Часть 39. Запрет просить заступничества Аллаха перед творениями и защита Пророком границ таухида', book: '«Аль-Кауль аль-Муфид ‘аля Китаб ат-Таухид» Ибн ‘Усаймина (стр. 810–822)', file: 'content/part93.json' },
   { n: 94, c: 'tawhid', num: 40, title: 'Часть 40. Финал книги: «Не оценили они Аллаха должным образом…»', book: '«Аль-Кауль аль-Муфид ‘аля Китаб ат-Таухид» Ибн ‘Усаймина (стр. 823–842)', file: 'content/part94.json' },
+  { n: 95, c: 'wasitiyya', num: 1, title: 'Часть 1. Введение комментатора, три вида таухида и вступление Ибн Таймийи', book: '«Шарх аль-‘Акида аль-Васитийя» Ибн ‘Усаймина (стр. 17–40)', file: 'content/part95.json' },
+  { n: 96, c: 'wasitiyya', num: 2, title: 'Часть 2. Шесть столпов веры и основы веры в имена и атрибуты Аллаха', book: '«Шарх аль-‘Акида аль-Васитийя» Ибн ‘Усаймина (стр. 41–64)', file: 'content/part96.json' },
+  { n: 97, c: 'wasitiyya', num: 3, title: 'Часть 3. Без искажения, отрицания, придания образа и уподобления', book: '«Шарх аль-‘Акида аль-Васитийя» Ибн ‘Усаймина (стр. 65–88)', file: 'content/part97.json' },
+  { n: 98, c: 'wasitiyya', num: 4, title: 'Часть 4. Искажение (ильхад) в именах и знамениях, неприменимость кияса и прямой путь', book: '«Шарх аль-‘Акида аль-Васитийя» Ибн ‘Усаймина (стр. 88–114)', file: 'content/part98.json' },
+  { n: 99, c: 'wasitiyya', num: 5, title: 'Часть 5. Сура «аль-Ихляс», Аят аль-Курси и имена Аллаха: Первый, Последний, Живой, Знающий', book: '«Шарх аль-‘Акида аль-Васитийя» Ибн ‘Усаймина (стр. 115–140)', file: 'content/part99.json' },
 ];
 const LV = n => LEVELS.find(L => L.n === n);
 const CR = id => COURSES.find(c => c.id === id);
@@ -781,7 +787,7 @@ function lessonView() {
     if (t.type === 'note') return `<div class="blk blk-note"><div class="lbl">Примечание переводчика</div><p>${arw(t.text)}</p></div>`;
     return `<p>${arw(t.text || '')}</p>`;
   };
-  const matnLbl = LV(lv)?.c === 'tawhid' ? 'текст «Китаб ат-Таухид»' : LV(lv)?.c === 'muthla' ? 'текст «аль-Кава‘ид аль-Мусля»' : 'текст «Акыды»';
+  const matnLbl = LV(lv)?.c === 'wasitiyya' ? 'текст «аль-‘Акида аль-Васитийя»' : LV(lv)?.c === 'tawhid' ? 'текст «Китаб ат-Таухид»' : LV(lv)?.c === 'muthla' ? 'текст «аль-Кава‘ид аль-Мусля»' : 'текст «Акыды»';
   const sharh = (l.sharh || []).length ? `<div class="card" style="margin-top:14px"><h3>Матн и шарх</h3><p class="mut small" style="margin:0 0 10px;line-height:1.7"><span class="lg lg-m">Матн</span> ${matnLbl} · <span class="lg lg-s">Шарх</span> разъяснение Ибн Усаймина · <span class="lg lg-a">Аят</span> · <span class="lg lg-h">Хадис</span> · <span class="lg lg-u">Слова учёных</span></p>${l.sharh.map((x, i) => `<details class="sh"${i === 0 ? ' open' : ''}><summary>${arw(x.title)}</summary>${(x.matn || []).length ? `<div class="mtn${x.matn_kind === 'sharh' ? ' q' : ''}"><div class="lbl">${x.matn_kind === 'sharh' ? 'Текст шарха (оригинал)' : 'Матн · ' + matnLbl}</div>${x.matn.map(bayt).join('')}${x.matn_ru ? `<p class="mru"><b>Перевод:</b> ${arw(x.matn_ru)}</p>` : ''}</div>` : ''}<div class="shr"><div class="lbl">Шарх · разъяснение Мухаммада ибн Салиха аль-Усаймина</div>${x.body.map(shItem).join('')}${x.src ? `<p class="mut small">${arw(x.src)}</p>` : ''}</div></details>`).join('')}</div>` : '';
   const theoryCard = (l.theory || []).length ? `<div class="card" style="margin-top:14px">${l.theory.map(t => `<p>${arw(t)}</p>`).join('')}</div>` : '';
   const terms = (l.terms || []).length ? `<div class="card" style="margin-top:14px"><h3>Термины</h3>${l.terms.map(t => `<div class="term"><span class="ar">${esc(t.ar)}</span><span>${arw(t.ru)}</span></div>`).join('')}</div>` : '';
