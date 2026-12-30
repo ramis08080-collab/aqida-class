@@ -9,6 +9,7 @@ const COURSES = [
   { id: 'muthla', title: 'Шарх аль-Кава‘ид аль-Мусля', sub: 'правила имён и атрибутов Аллаха', ar: 'شَرْحُ القَوَاعِدِ المُثْلَى' },
   { id: 'tawhid', title: 'Аль-Кауль аль-Муфид', sub: 'шарх на «Китаб ат-Таухид»', ar: 'القَوْلُ المُفِيدُ عَلَى كِتَابِ التَّوْحِيدِ' },
   { id: 'wasitiyya', title: 'Шарх аль-‘Акида аль-Васитийя', sub: 'вероубеждение Ибн Таймийи', ar: 'شَرْحُ العَقِيدَةِ الوَاسِطِيَّةِ' },
+  { id: 'hamawiyya', title: 'Шарх Фатх Рабб аль-Барийя', sub: 'тальхис «аль-Хамавийи»', ar: 'شَرْحُ فَتْحِ رَبِّ البَرِيَّةِ بِتَلْخِيصِ الحَمَوِيَّةِ' },
 ];
 const LEVELS = [
   { n: 1, c: 'aqida', num: 1, title: 'Часть 1. Введения (комментатора и автора)', book: '«Шарх Акыды Ахль ас-Сунна ва-ль-Джама‘а» Ибн Усаймина (стр. 19–46)', file: 'content/part1.json' },
@@ -130,6 +131,11 @@ const LEVELS = [
   { n: 117, c: 'wasitiyya', num: 23, title: 'Часть 23. Чудеса праведников (караматы) и практический путь Ахль ас-Сунна (Сунна, бид‘а и иджма‘)', book: '«Шарх аль-‘Акида аль-Васитийя» Ибн ‘Усаймина (стр. 550–573)', file: 'content/part117.json' },
   { n: 118, c: 'wasitiyya', num: 24, title: 'Часть 24. Повеление одобряемого, джихад с правителями, наставление, терпение и благой нрав', book: '«Шарх аль-‘Акида аль-Васитийя» Ибн ‘Усаймина (стр. 574–593)', file: 'content/part118.json' },
   { n: 119, c: 'wasitiyya', num: 25, title: 'Часть 25. Финал книги: благочестие к родителям, 73 течения, Победоносная община и заключение', book: '«Шарх аль-‘Акида аль-Васитийя» Ибн ‘Усаймина (стр. 594–612)', file: 'content/part119.json' },
+  { n: 120, c: 'hamawiyya', num: 1, title: 'Часть 1. Введение, история «аль-Хамавийи» и Глава 1: что обязательно для раба в его религии', book: '«Шарх Фатх Рабб аль-Барийя би-тальхис аль-Хамавийя» Ибн ‘Усаймина (стр. 15–44)', file: 'content/part120.json' },
+  { n: 121, c: 'hamawiyya', num: 2, title: 'Часть 2. Глава 2: Послание Пророка — разъяснение истины в основах и ответвлениях религии', book: '«Шарх Фатх Рабб аль-Барийя би-тальхис аль-Хамавийя» Ибн ‘Усаймина (стр. 45–75)', file: 'content/part121.json' },
+  { n: 122, c: 'hamawiyya', num: 3, title: 'Часть 3. Глава 3 (ч. 1): Путь Ахль ас-Сунна в отношении имён и атрибутов Аллаха', book: '«Шарх Фатх Рабб аль-Барийя би-тальхис аль-Хамавийя» Ибн ‘Усаймина (стр. 76–100)', file: 'content/part122.json' },
+  { n: 123, c: 'hamawiyya', num: 4, title: 'Часть 4. Глава 3 (ч. 2): Искажение (тахриф), отрицание (та‘тыль), придание образа (такйиф), уподобление (тамсиль) и отклонение (ильхад)', book: '«Шарх Фатх Рабб аль-Барийя би-тальхис аль-Хамавийя» Ибн ‘Усаймина (стр. 101–126)', file: 'content/part123.json' },
+  { n: 124, c: 'hamawiyya', num: 5, title: 'Часть 5. Глава 4: Истинность пути саляфов и несостоятельность предпочтения пути халяфов в знании и мудрости', book: '«Шарх Фатх Рабб аль-Барийя би-тальхис аль-Хамавийя» Ибн ‘Усаймина (стр. 127–159)', file: 'content/part124.json' },
 ];
 const LV = n => LEVELS.find(L => L.n === n);
 const CR = id => COURSES.find(c => c.id === id);
@@ -807,7 +813,7 @@ function lessonView() {
     if (t.type === 'note') return `<div class="blk blk-note"><div class="lbl">Примечание переводчика</div><p>${arw(t.text)}</p></div>`;
     return `<p>${arw(t.text || '')}</p>`;
   };
-  const matnLbl = LV(lv)?.c === 'wasitiyya' ? 'текст «аль-‘Акида аль-Васитийя»' : LV(lv)?.c === 'tawhid' ? 'текст «Китаб ат-Таухид»' : LV(lv)?.c === 'muthla' ? 'текст «аль-Кава‘ид аль-Мусля»' : 'текст «Акыды»';
+  const matnLbl = LV(lv)?.c === 'hamawiyya' ? 'текст «Фатх Рабб аль-Барийя»' : LV(lv)?.c === 'wasitiyya' ? 'текст «аль-‘Акида аль-Васитийя»' : LV(lv)?.c === 'tawhid' ? 'текст «Китаб ат-Таухид»' : LV(lv)?.c === 'muthla' ? 'текст «аль-Кава‘ид аль-Мусля»' : 'текст «Акыды»';
   const sharh = (l.sharh || []).length ? `<div class="card" style="margin-top:14px"><h3>Матн и шарх</h3><p class="mut small" style="margin:0 0 10px;line-height:1.7"><span class="lg lg-m">Матн</span> ${matnLbl} · <span class="lg lg-s">Шарх</span> разъяснение Ибн Усаймина · <span class="lg lg-a">Аят</span> · <span class="lg lg-h">Хадис</span> · <span class="lg lg-u">Слова учёных</span></p>${l.sharh.map((x, i) => `<details class="sh"${i === 0 ? ' open' : ''}><summary>${arw(x.title)}</summary>${(x.matn || []).length ? `<div class="mtn${x.matn_kind === 'sharh' ? ' q' : ''}"><div class="lbl">${x.matn_kind === 'sharh' ? 'Текст шарха (оригинал)' : 'Матн · ' + matnLbl}</div>${x.matn.map(bayt).join('')}${x.matn_ru ? `<p class="mru"><b>Перевод:</b> ${arw(x.matn_ru)}</p>` : ''}</div>` : ''}<div class="shr"><div class="lbl">Шарх · разъяснение Мухаммада ибн Салиха аль-Усаймина</div>${x.body.map(shItem).join('')}${x.src ? `<p class="mut small">${arw(x.src)}</p>` : ''}</div></details>`).join('')}</div>` : '';
   const theoryCard = (l.theory || []).length ? `<div class="card" style="margin-top:14px">${l.theory.map(t => `<p>${arw(t)}</p>`).join('')}</div>` : '';
   const terms = (l.terms || []).length ? `<div class="card" style="margin-top:14px"><h3>Термины</h3>${l.terms.map(t => `<div class="term"><span class="ar">${esc(t.ar)}</span><span>${arw(t.ru)}</span></div>`).join('')}</div>` : '';
