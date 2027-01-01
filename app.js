@@ -7,7 +7,10 @@ const DEMO = !CFG.url || new URLSearchParams(location.search).has('demo');   // 
 const SUBJECTS = [
   { id: 'aqida', title: '‘Акида', ar: 'العَقِيدَة', sub: 'вероубеждение Ахль ас-Сунна', range: [1, 500] },
   { id: 'fiqh', title: 'Фикх', ar: 'الفِقْه', sub: 'исламское право и поклонение', range: [501, 1000] },
-  { id: 'hadith', title: 'Хадис', ar: 'الحَدِيث', sub: 'науки и сборники хадисов', range: [1001, 1500] },
+  { id: 'usul_fiqh', title: 'Основы фикха', ar: 'أُصُولُ الفِقْه', sub: 'методология исламского права', range: [1501, 2000] },
+  { id: 'qawaid_fiqh', title: 'Правила фикха', ar: 'القَوَاعِدُ الفِقْهِيَّة', sub: 'правовые правила шариата', range: [2001, 2500] },
+  { id: 'hadith', title: 'Хадис', ar: 'الحَدِيث', sub: 'сборники и шархи хадисов', range: [1001, 1500] },
+  { id: 'mustalah', title: 'Терминология хадисов', ar: 'مُصْطَلَحُ الحَدِيث', sub: 'наука о классификации хадисов', range: [2501, 3000] },
 ];
 const COURSES = [
   { id: 'aqida', subject: 'aqida', title: 'Шарх ‘Акида', sub: 'вероубеждение ахль ас-Сунна', ar: 'شَرْحُ عَقِيدَةِ أَهْلِ السُّنَّةِ وَالجَمَاعَةِ' },
@@ -157,7 +160,7 @@ const LEVELS = [
 const LV = n => LEVELS.find(L => L.n === n);
 const CR = id => COURSES.find(c => c.id === id);
 const SUB = id => SUBJECTS.find(s => s.id === id) || SUBJECTS[0];
-const lvSubject = n => { const L = LV(n), c = L && CR(L.c); if (c?.subject) return c.subject; return n >= 1001 ? 'hadith' : n >= 501 ? 'fiqh' : 'aqida' };
+const lvSubject = n => { const L = LV(n), c = L && CR(L.c); if (c?.subject) return c.subject; const s = SUBJECTS.find(x => n >= x.range[0] && n <= x.range[1]); return s ? s.id : 'aqida' };
 const subCourses = (sub = U.subject) => COURSES.filter(c => c.subject === sub);
 const subLevels = (sub = U.subject) => LEVELS.filter(L => lvSubject(L.n) === sub);
 const itemSub = x => x?.subject || (x?.level ? lvSubject(x.level) : 'aqida');
@@ -679,7 +682,7 @@ function render() {
   window.scrollTo(0, 0);
 }
 function authView() {
-  const reg = U.auth === 'reg', cover = `<div class="cover"><div class="ckick">Обучающая платформа</div><div class="ctitle">Даруль-Ма‘ариф</div><div class="crule"></div><p>Разделы: ‘Акида · Фикх · Хадис</p></div>`;
+  const reg = U.auth === 'reg', cover = `<div class="cover"><div class="ckick">Обучающая платформа</div><div class="ctitle">Даруль-Ма‘ариф</div><div class="crule"></div><p>${SUBJECTS.map(s => s.title).join(' · ')}</p></div>`;
   if (U.auth === 'forgot') return `<div class="auth">${cover}<form class="form card" id="f-forgot"><h3>Восстановление пароля</h3><p class="mut" style="margin:0">Укажите почту, с которой вы регистрировались. Мы пришлём ссылку для нового пароля.</p>
    <div><label for="a-email">Почта</label><input type="email" id="a-email" required autocomplete="email"></div><div class="err">${esc(U.authErr)}</div><button class="btn" type="submit">Прислать ссылку</button></form>
    <p style="text-align:center"><button class="chip" data-auth="login">← Ко входу</button></p></div>`;

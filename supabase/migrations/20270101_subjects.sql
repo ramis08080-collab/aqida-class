@@ -1,63 +1,73 @@
--- Независимые разделы обучения: 'aqida' (уровни 1–500), 'fiqh' (501–1000), 'hadith' (1001–1500).
+-- Независимые разделы обучения (идемпотентная миграция — можно запускать повторно):
+--   'aqida'       (уровни 1–500)     — ‘Акида
+--   'fiqh'        (уровни 501–1000)  — Фикх
+--   'hadith'      (уровни 1001–1500) — Хадис
+--   'usul_fiqh'   (уровни 1501–2000) — Основы фикха
+--   'qawaid_fiqh' (уровни 2001–2500) — Правила фикха
+--   'mustalah'    (уровни 2501–3000) — Терминология хадисов
 -- Группы общие, а обучение, очки (XP), серия, дневная норма, SRS-повторение, задания, материалы и рейтинг — строго раздельные по каждому разделу.
--- Все существующие данные автоматически относятся к разделу 'aqida' без потерь.
 
 create or replace function private.level_subject(p_level int) returns text
 language sql immutable as $$
   select case
     when p_level between 501 and 1000 then 'fiqh'
     when p_level between 1001 and 1500 then 'hadith'
+    when p_level between 1501 and 2000 then 'usul_fiqh'
+    when p_level between 2001 and 2500 then 'qawaid_fiqh'
+    when p_level between 2501 and 3000 then 'mustalah'
     else 'aqida'
   end
 $$;
 
--- 1. Расширяем допустимый диапазон уровней (1..1500)
+-- 1. Расширяем допустимый диапазон уровней (1..3000)
 alter table public.tasks drop constraint if exists tasks_level_check;
-alter table public.tasks add constraint tasks_level_check check (level between 1 and 1500);
+alter table public.tasks add constraint tasks_level_check check (level between 1 and 3000);
 
 alter table public.groups drop constraint if exists groups_level_check;
-alter table public.groups add constraint groups_level_check check (level between 1 and 1500);
+alter table public.groups add constraint groups_level_check check (level between 1 and 3000);
 
 alter table public.materials drop constraint if exists materials_level_check;
-alter table public.materials add constraint materials_level_check check (level is null or level between 1 and 1500);
+alter table public.materials add constraint materials_level_check check (level is null or level between 1 and 3000);
 
--- 2. Добавляем столбец subject в рабочие таблицы
-alter table public.xp_log
-  add column if not exists subject text not null default 'aqida'
-  check (subject in ('aqida','fiqh','hadith'));
+-- 2. Добавляем/обновляем столбец subject и ограничения во всех рабочих таблицах
+alter table public.xp_log add column if not exists subject text not null default 'aqida';
+alter table public.xp_log drop constraint if exists xp_log_subject_check;
+alter table public.xp_log add constraint xp_log_subject_check check (subject in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah'));
 create index if not exists xp_log_student_subject_day on public.xp_log (student_id, subject, day);
 
-alter table public.question_progress
-  add column if not exists subject text not null default 'aqida'
-  check (subject in ('aqida','fiqh','hadith'));
+alter table public.question_progress add column if not exists subject text not null default 'aqida';
+alter table public.question_progress drop constraint if exists question_progress_subject_check;
+alter table public.question_progress add constraint question_progress_subject_check check (subject in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah'));
 create index if not exists question_progress_sub_due on public.question_progress (student_id, subject, due);
 
-alter table public.daily_log
-  add column if not exists subject text not null default 'aqida'
-  check (subject in ('aqida','fiqh','hadith'));
+alter table public.daily_log add column if not exists subject text not null default 'aqida';
+alter table public.daily_log drop constraint if exists daily_log_subject_check;
+alter table public.daily_log add constraint daily_log_subject_check check (subject in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah'));
 alter table public.daily_log drop constraint if exists daily_log_pkey;
 alter table public.daily_log add primary key (student_id, subject, day);
 
-alter table public.tasks
-  add column if not exists subject text not null default 'aqida'
-  check (subject in ('aqida','fiqh','hadith'));
+alter table public.tasks add column if not exists subject text not null default 'aqida';
+alter table public.tasks drop constraint if exists tasks_subject_check;
+alter table public.tasks add constraint tasks_subject_check check (subject in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah'));
 update public.tasks set subject = private.level_subject(level) where subject = 'aqida' and level > 500;
 
-alter table public.materials
-  add column if not exists subject text not null default 'aqida'
-  check (subject in ('aqida','fiqh','hadith'));
+alter table public.materials add column if not exists subject text not null default 'aqida';
+alter table public.materials drop constraint if exists materials_subject_check;
+alter table public.materials add constraint materials_subject_check check (subject in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah'));
 update public.materials set subject = private.level_subject(level) where level is not null and level > 500;
 
 -- 3. Раздельная статистика (очки, серия, последняя активность, дневная норма) по каждому разделу
 create table if not exists public.subject_stats (
   student_id uuid not null references public.profiles on delete cascade,
-  subject text not null check (subject in ('aqida','fiqh','hadith')),
+  subject text not null,
   xp integer not null default 0,
   streak integer not null default 0,
   last_active date,
   daily_goal int not null default 15 check (daily_goal in (10,15,20,30)),
   primary key (student_id, subject)
 );
+alter table public.subject_stats drop constraint if exists subject_stats_subject_check;
+alter table public.subject_stats add constraint subject_stats_subject_check check (subject in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah'));
 
 -- Переносим текущие показатели всех пользователей в раздел 'aqida'
 insert into public.subject_stats(student_id, subject, xp, streak, last_active, daily_goal)
@@ -76,7 +86,7 @@ language plpgsql security definer set search_path=public as $$
 declare d date := private.local_today(u); v_sub text := coalesce(p_subject, 'aqida'); last_d date;
 begin
   if p_amount <= 0 then return; end if;
-  if v_sub not in ('aqida','fiqh','hadith') then v_sub := 'aqida'; end if;
+  if v_sub not in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah') then v_sub := 'aqida'; end if;
   insert into xp_log(student_id, day, source, ref, amount, subject)
     values (u, d, p_source, p_ref, p_amount, v_sub);
   insert into subject_stats(student_id, subject, xp, streak, last_active)
@@ -96,13 +106,13 @@ begin
   end if;
 end $$;
 
--- 5. Старт сессии квиза: уровни 1..1500, а также daily:<subject> и quick:<subject>
+-- 5. Старт сессии квиза: уровни 1..3000, а также daily:<subject> и quick:<subject>
 create or replace function public.quiz_start(p_key text) returns uuid
 language plpgsql security definer set search_path=public as $$
 declare u uuid := auth.uid(); t uuid;
 begin
   if u is null then raise exception 'Нужно войти'; end if;
-  if p_key !~ '^((practice|test):([1-9]|[1-9][0-9]{1,2}|1[0-4][0-9]{2}|1500)\.[0-9]{1,3}|(daily|quick)(:(aqida|fiqh|hadith))?)$' then
+  if p_key !~ '^((practice|test):([1-9]|[1-9][0-9]{1,2}|[12][0-9]{3}|3000)\.[0-9]{1,3}|(daily|quick)(:(aqida|fiqh|usul_fiqh|qawaid_fiqh|hadith|mustalah))?)$' then
     raise exception 'Недопустимые данные';
   end if;
   delete from quiz_sessions where student_id = u and started_at < now() - interval '2 days';
@@ -120,7 +130,7 @@ declare u uuid := auth.uid(); s quiz_sessions; sc int; r lesson_progress; was bo
         today_xp int; got int := 0; secs numeric; pb int;
 begin
   if u is null then raise exception 'Нужно войти'; end if;
-  if p_kind not in ('practice','test') or p_level not between 1 and 1500 or p_lesson not between 1 and 400
+  if p_kind not in ('practice','test') or p_level not between 1 and 3000 or p_lesson not between 1 and 400
      or p_n not between 1 and 60 or p_ok not between 0 and p_n or p_pass_pct not between 50 and 100 then
     raise exception 'Недопустимые данные'; end if;
   select * into s from quiz_sessions where id = p_token and student_id = u and key = p_kind||':'||v_ref and used_at is null for update;
@@ -165,7 +175,7 @@ language plpgsql security definer set search_path=public as $$
 declare d date := private.local_today(u); v_sub text := coalesce(p_subject, 'aqida');
         it jsonb; v_qid text; v_ok boolean; r question_progress; iv int;
 begin
-  if v_sub not in ('aqida','fiqh','hadith') then v_sub := 'aqida'; end if;
+  if v_sub not in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah') then v_sub := 'aqida'; end if;
   for it in select * from jsonb_array_elements(p_items) loop
     v_qid := it->>'id'; v_ok := coalesce((it->>'ok')::boolean, false);
     if v_qid is null or v_qid !~ '^[A-Za-z0-9_.]{3,40}$' then continue; end if;
@@ -208,7 +218,7 @@ language plpgsql security definer set search_path=public as $$
 declare u uuid := auth.uid(); v_sub text := coalesce(p_subject, 'aqida');
 begin
   if u is null then raise exception 'Нужно войти'; end if;
-  if p_goal not in (10,15,20,30) or v_sub not in ('aqida','fiqh','hadith') then raise exception 'Недопустимые данные'; end if;
+  if p_goal not in (10,15,20,30) or v_sub not in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah') then raise exception 'Недопустимые данные'; end if;
   insert into subject_stats(student_id, subject, daily_goal) values (u, v_sub, p_goal)
     on conflict (student_id, subject) do update set daily_goal = p_goal;
   if v_sub = 'aqida' then update profiles set daily_goal = p_goal where id = u; end if;
@@ -221,7 +231,7 @@ declare u uuid := auth.uid(); s quiz_sessions; n int; k int; d date; g int; got 
         v_sub text := coalesce(p_subject, 'aqida');
 begin
   if u is null then raise exception 'Нужно войти'; end if;
-  if v_sub not in ('aqida','fiqh','hadith') or jsonb_typeof(p_items) <> 'array' then raise exception 'Недопустимые данные'; end if;
+  if v_sub not in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah') or jsonb_typeof(p_items) <> 'array' then raise exception 'Недопустимые данные'; end if;
   n := jsonb_array_length(p_items);
   if n not between 3 and 60 then raise exception 'Недопустимые данные'; end if;
   select * into s from quiz_sessions where id = p_token and student_id = u and key in ('daily', 'daily:'||v_sub) and used_at is null for update;
@@ -247,7 +257,7 @@ declare u uuid := auth.uid(); s quiz_sessions; n int; k int; d date; today_xp in
         v_sub text := coalesce(p_subject, 'aqida');
 begin
   if u is null then raise exception 'Нужно войти'; end if;
-  if v_sub not in ('aqida','fiqh','hadith') or jsonb_typeof(p_items) <> 'array' then raise exception 'Недопустимые данные'; end if;
+  if v_sub not in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah') or jsonb_typeof(p_items) <> 'array' then raise exception 'Недопустимые данные'; end if;
   n := jsonb_array_length(p_items);
   if n not between 3 and 20 then raise exception 'Недопустимые данные'; end if;
   select * into s from quiz_sessions where id = p_token and student_id = u and key in ('quick', 'quick:'||v_sub) and used_at is null for update;
@@ -292,7 +302,7 @@ returns table(id uuid, full_name text, xp int, passed int) language plpgsql stab
 declare u uuid := auth.uid(); g uuid := p_group; d date; d0 date; v_sub text := coalesce(p_subject, 'aqida');
 begin
   if u is null then raise exception 'Нужно войти'; end if;
-  if v_sub not in ('aqida','fiqh','hadith') then v_sub := 'aqida'; end if;
+  if v_sub not in ('aqida','fiqh','usul_fiqh','qawaid_fiqh','hadith','mustalah') then v_sub := 'aqida'; end if;
   if g is null then select group_id into g from group_members where student_id = u; end if;
   if g is null then return; end if;
   if not (exists (select 1 from groups where groups.id = g and teacher_id = u) or exists (select 1 from group_members where group_id = g and student_id = u)) then
